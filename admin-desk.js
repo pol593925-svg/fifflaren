@@ -5,8 +5,7 @@
   const $ = id => document.getElementById(id);
   const tabs = [
     ['overview', 'Обзор', 'grid'], ['employees', 'Сотрудники', 'people'],
-    ['access', 'Аккаунты', 'shield'],
-    ['loans', 'Долги', 'coin'], ['radio', 'Радио', 'radio'],
+    ['access', 'Аккаунты', 'shield'], ['radio', 'Радио', 'radio'],
     ['cinema', 'Кино', 'film'], ['tools', 'Инструменты', 'sliders'],
     ['reports', 'Отчёты', 'chart']
   ];
@@ -71,10 +70,6 @@
     if (!isVisible(target)) return false;
     target.click(); return true;
   }
-  function loans(id) {
-    if (window.HubLoans?.open && session) { window.HubLoans.open(id); return true; }
-    message('Раздел долгов ещё не загружен. Попробуй снова через несколько секунд.', true); return false;
-  }
   async function access() {
     if (!owner) return false;
     message('Проверяем права доступа…');
@@ -118,12 +113,11 @@
   function makeOverview() {
     const pane = panes.get('overview');
     const stats = node('div', undefined, 'ad-stats');
-    stats.append(stat('Заявки по сети', 'pendingNetwork', 'network', 'Ожидают решения'),
-      stat('Заявки на трюфели', 'pendingLoans', 'coin', 'Новые заявки на трюфель'),
+    stats.append(stat('Заявки по номерам и сайтам', 'pendingNetwork', 'network', 'Ожидают решения'),
       stat('Сотрудники онлайн', 'onlineEmployees', 'people', 'Подключены к Leads Hub', true));
     const grid = node('div', undefined, 'ad-overview-grid');
     const queue = node('div', undefined, 'ad-requests'); queue.id = 'adminDeskRequests';
-    const requestsPanel = card('Требуют решения', 'Заявки по сети и внутренние баллы', queue,
+    const requestsPanel = card('Требуют решения', 'Запросы номеров и сайтов', queue,
       button('Номера и сайты', () => window.HubLeads?.open(), {icon: 'arrow', className: 'ad-link'}));
     const queueFooter = node('div', undefined, 'ad-panel-foot');
     const freshness = node('span', 'Ожидаем данные', 'ad-badge'); freshness.id = 'adminDeskFreshness';
@@ -145,7 +139,6 @@
     }
     aside.append(
       shortcut('Аккаунты команды', 'Управляй аккаунтами сотрудников и рабочими браузерами.', 'shield', 'Открыть аккаунты', access, 'access'),
-      shortcut('Трюфели команды', 'Назначай выдающего. Выдачу и возврат подтверждают участники, история остаётся в общем реестре.', 'coin', 'Открыть реестр', () => loans(), 'loans'),
       shortcut('Радио команды', 'Медиатека, очередь сотрудников и управление общим эфиром.', 'radio', 'Открыть радио', () => launch('radio'), 'radio', true)
     );
     grid.append(main, aside);
@@ -210,11 +203,8 @@
     root.append(rail, heading, status, ...panes.values());
     makeOverview();
     makeLaunchPane('access', 'Аккаунты и рабочие браузеры', 'Управляй аккаунтами сотрудников и запросами для рабочих сайтов.', 'shield', 'Открыть аккаунты', access);
-    makeLaunchPane('loans', 'Внутренние баллы · трюфель', 'Назначай сотрудника, у которого берут баллы. Выдачу и возврат подтверждают сами участники; все долги остаются в общем реестре.', 'coin', 'Открыть реестр', () => loans());
     makeLaunchPane('radio', 'Командное радио', 'Общая очередь, медиатека и управление эфиром. Откроется действующий пульт радио с текущими треками.', 'radio', 'Открыть радио', () => launch('radio'));
     makeLaunchPane('cinema', 'Кинотеатр команды', 'Фильмы, расписание и настройки кинозала доступны в существующем пульте. Воспроизведение продолжится с текущего момента.', 'film', 'Открыть кинозал', () => launch('cinema'));
-    const loansQueue = node('div', undefined, 'ad-requests'); loansQueue.id = 'adminDeskLoanRequests';
-    panes.get('loans').append(card('Новые заявки', 'Нажми на заявку, чтобы назначить выдающего', loansQueue));
     const employeeGrid = sectionGroup('employees', 'Сотрудники Fifflaren', 'Участники команды и доступная техника.');
     const accessGrid = sectionGroup('access', 'Аккаунты и рабочие браузеры', 'Действия с аккаунтами и запросы сотрудникам.');
     const toolsGrid = sectionGroup('tools', 'Инструменты управления', 'Уведомления, справочник, задачи и игровые начисления.');
@@ -244,8 +234,6 @@
     root.querySelectorAll('[data-admin-owner]').forEach(item => { item.hidden = !owner; });
     for (const id of ['overview', 'access']) tabButtons.get(id).hidden = !owner;
     root.dataset.owner = owner ? 'true' : 'false';
-    if (!owner) panes.get('loans').querySelector('.ad-panel').hidden = true;
-    else panes.get('loans').querySelector('.ad-panel').hidden = false;
   }
   function open(id = 'overview') {
     if (!session || session.role !== 'admin' || !mount()) return false;
@@ -255,7 +243,7 @@
     for (const [key, tab] of tabButtons) {
       tab.classList.toggle('active', key === id); tab.setAttribute('aria-selected', key === id ? 'true' : 'false'); tab.tabIndex = key === id ? 0 : -1;
     }
-    if (owner && ['overview', 'loans'].includes(id) && (!lastUpdated || Date.now() - lastUpdated > 15000)) refresh();
+    if (owner && id === 'overview' && (!lastUpdated || Date.now() - lastUpdated > 15000)) refresh();
     return true;
   }
   const finite = value => typeof value === 'number' && Number.isFinite(value) && value >= 0;
@@ -268,18 +256,17 @@
     return node('span', String(username || '?').trim().slice(0, 1).toUpperCase() || '?', 'ad-avatar ad-tone-' + (number % 4));
   }
   function requestRow(request, index) {
-    const kind = request.kind === 'loan' ? 'loan' : 'network';
-    const details = {loan: ['Внутренние баллы', 'coin', 'ad-badge-purple'], network: ['Сеть компании', 'network', 'ad-badge-amber']}[kind];
+    const details = ['Сеть компании', 'network', 'ad-badge-amber'];
     const row = node('article', undefined, 'ad-request'); row.dataset.adminRequest = String(request.id || '');
     const artwork = node('span', undefined, 'ad-request-icon'); artwork.append(icon(details[1]));
     const text = node('div', undefined, 'ad-request-body');
-    const title = request.title || (kind === 'loan' ? 'Заявка на ' + count(request.quantity) + ' баллов' : 'Заявка сотрудника');
+    const title = request.title || 'Заявка сотрудника';
     const byline = node('div', undefined, 'ad-byline');
     byline.append(avatar(request.username, index), node('span', request.username || 'Сотрудник'));
     const createdAt = stamp(request.createdAt); if (createdAt) byline.append(node('span', '·'), node('time', createdAt));
     text.append(node('span', details[0], 'ad-badge ' + details[2]), node('h3', title), byline);
-    const action = button(kind === 'loan' ? 'Рассмотреть' : 'Открыть', () => kind === 'loan' ? loans(request.id) : originalButton('networkTabBtn'), {className: 'ad-request-action'});
-    action.dataset.requestKind = kind; row.append(artwork, text, action); return row;
+    const action = button('Открыть', () => originalButton('networkTabBtn'), {className: 'ad-request-action'});
+    action.dataset.requestKind = 'network'; row.append(artwork, text, action); return row;
   }
   function renderQueue(id, filter = () => true) {
     const list = $(id); if (!list) return; list.replaceChildren();
@@ -288,7 +275,7 @@
     if (!Array.isArray(dashboard.requests)) { list.append(empty('Сервер не вернул список заявок.')); return; }
     const source = dashboard.requests.filter(filter), requests = id === 'adminDeskRequests' ? source.slice(0, 3) : source;
     if (!requests.length) {
-      const stats = dashboard.stats || {}, expected = id === 'adminDeskLoanRequests' ? stats.pendingLoans : stats.pendingNetwork || 0;
+      const stats = dashboard.stats || {}, expected = stats.pendingNetwork || 0;
       list.append(empty(expected > 0 ? 'Эти заявки не попали в последние записи сводки. Открой полный список выше.' : 'Заявок, ожидающих решения, нет.')); return;
     }
     requests.forEach((request, index) => list.append(requestRow(request, index)));
@@ -297,11 +284,9 @@
     if (!root) return;
     const data = dashboard?.stats || {};
     for (const element of root.querySelectorAll('[data-admin-stat]')) element.textContent = state === 'error' ? '—' : count(data[element.dataset.adminStat]);
-    const loanNote = root.querySelector('[data-admin-stat-note="pendingLoans"]');
-    loanNote.textContent = state !== 'error' && finite(data.requestedPoints) ? count(data.requestedPoints) + ' баллов запрошено' : 'Новые заявки на трюфель';
     const onlineNote = root.querySelector('[data-admin-stat-note="onlineEmployees"]');
     onlineNote.textContent = state !== 'error' && finite(data.totalEmployees) ? 'Из ' + count(data.totalEmployees) + ' сотрудников' : 'Подключены к Leads Hub';
-    renderQueue('adminDeskRequests', row => row.kind !== 'call'); renderQueue('adminDeskLoanRequests', row => row.kind === 'loan');
+    renderQueue('adminDeskRequests', row => row.kind === 'network');
     const staff = $('adminDeskStaff'); staff.replaceChildren();
     if (state === 'loading' && !dashboard) staff.append(empty('Загружаем сотрудников…'));
     else if (state === 'error' || !dashboard) staff.append(empty('Статусы сотрудников недоступны.'));
@@ -317,7 +302,7 @@
     const shownStaff = state === 'ready' && Array.isArray(dashboard?.employees) ? Math.min(4, dashboard.employees.length) : 0;
     $('adminDeskStaffNote').textContent = shownStaff && finite(data.totalEmployees) ? 'Показаны ' + shownStaff + ' из ' + count(data.totalEmployees) + ' сотрудников' : 'Доступ можно выдать каждому отдельно';
     const shownRequests = state === 'ready' && Array.isArray(dashboard?.requests) ? Math.min(3, dashboard.requests.length) : 0;
-    const pendingKeys = ['pendingNetwork', 'pendingLoans'];
+    const pendingKeys = ['pendingNetwork'];
     const totalRequests = pendingKeys.every(key => finite(data[key])) ? pendingKeys.reduce((sum, key) => sum + data[key], 0) : null;
     $('adminDeskRequestNote').textContent = shownRequests && totalRequests > shownRequests ? 'Последние ' + shownRequests + ' из ' + count(totalRequests) + ' заявок' : 'Список обновляется автоматически';
     const fresh = $('adminDeskFreshness'); fresh.classList.toggle('ad-badge-green', state === 'ready');
@@ -358,7 +343,7 @@
     if (socket && typeof socket.off === 'function') socketHandlers.forEach(([event, handler]) => socket.off(event, handler));
     socketHandlers = []; socket = next;
     if (!socket?.on) return;
-    for (const event of ['connect', 'loan_changed', 'update_chat_users']) {
+    for (const event of ['connect', 'update_chat_users']) {
       const handler = scheduleRefresh; socket.on(event, handler); socketHandlers.push([event, handler]);
     }
   }

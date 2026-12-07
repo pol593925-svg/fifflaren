@@ -11,7 +11,7 @@
   <link rel="stylesheet" href="hub-experience.css">
   <link rel="stylesheet" href="team-office.css">
   <link rel="stylesheet" href="hub-features.css">
-  <link rel="stylesheet" href="terra.css"><link rel="stylesheet" href="cs16-menu.css"><link rel="stylesheet" href="login.css"><link rel="stylesheet" href="personal-desk.css"><link rel="stylesheet" href="hunts.css"><link rel="stylesheet" href="work-navigation.css"><link rel="stylesheet" href="truffle-loans.css">
+  <link rel="stylesheet" href="terra.css"><link rel="stylesheet" href="cs16-menu.css"><link rel="stylesheet" href="login.css"><link rel="stylesheet" href="personal-desk.css"><link rel="stylesheet" href="hunts.css"><link rel="stylesheet" href="work-navigation.css">
   <link rel="stylesheet" href="leads-hub.css">
 </head>
 <body class="graphite">
@@ -57,7 +57,6 @@
     <button class="tab-btn" data-tab="hq">🛡️ Штаб</button>
     <button class="tab-btn active" data-tab="shift">⏱️ Смена</button>
     <button class="tab-btn" data-tab="leave">📝 Отпроситься</button>
-    <button class="tab-btn" data-tab="crypto">🔍 Крипто</button>
     <button class="tab-btn" data-tab="notes">📓 Заметки</button>
     <button class="tab-btn" data-tab="dating">💞 Сайты знакомств</button>
     <button class="tab-btn" data-tab="tasks">✅ Задачи</button>
@@ -196,26 +195,6 @@
       </div>
       <button id="sendLeaveBtn" class="submit-btn red">Отправить запрос в таблицу</button>
       <p id="leaveStatus" class="msg"></p>
-    </div>
-  </div>
-
-  <!-- 5. ВКЛАДКА: Крипто Эксплорер -->
-  <div id="tab-crypto" class="content" style="display: none;">
-    <div class="card">
-      <h3>🔍 Крипто Эксплорер</h3>
-      <label>Сеть / Инструмент:</label>
-      <select id="network">
-        <option value="arkham">🕵️ Arkham Intelligence</option>
-        <option value="pi">🥧 PiScan (Pi Network)</option>
-        <option value="bsc">BNB Chain (BscScan)</option>
-        <option value="tron">TRON (Tronscan)</option>
-        <option value="eth">Ethereum (Etherscan)</option>
-        <option value="btc">Bitcoin (Blockchair)</option>
-        <option value="sol">Solana (Solscan)</option>
-      </select>
-      <label>Хэш (TXID) или адрес:</label>
-      <input type="text" id="cryptoQuery" placeholder="Вставьте хэш или адрес...">
-      <button id="openExplorerBtn" class="submit-btn blue">Открыть в сервисе ↗️</button>
     </div>
   </div>
 
@@ -1020,7 +999,7 @@
   <script src="hub-experience.js"></script>
 <script src="terra.js"></script>
 <script src="personal-desk.js"></script><script src="lead-requests.js"></script>
-<script src="work-navigation.js"></script><script src="truffle-loans.js"></script>
+<script src="work-navigation.js"></script>
 <link rel="stylesheet" href="admin-desk.css"><script src="admin-desk.js"></script>
 <link rel="stylesheet" href="leisure.css"><script src="leisure.js"></script>
 <link rel="stylesheet" href="profile-hub.css"><script src="profile-hub.js"></script>

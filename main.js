@@ -493,8 +493,8 @@ ipcMain.on('restart_to_update', () => {
 });
 ipcMain.on('lead-notification',(event,payload={})=>{
   if(!mainWindow||mainWindow.isDestroyed()||event.sender!==mainWindow.webContents)return;
-  const cinema=payload.kind==='cinema',loan=payload.kind==='loan',username=String(payload.username||'').toLowerCase();
-  const title=String(payload.title||(cinema?'Афиша кинозала':loan?'Заявка по трюфелям':'Новая заявка')).slice(0,180),body=String(payload.text||'').slice(0,600);
+  const cinema=payload.kind==='cinema',username=String(payload.username||'').toLowerCase();
+  const title=String(payload.title||(cinema?'Афиша кинозала':'Новая заявка')).slice(0,180),body=String(payload.text||'').slice(0,600);
   const fallback=()=>{if(cinema&&!event.sender.isDestroyed())event.sender.send('cinema-notice-fallback',{title,text:body,username});};
   try{
     if(cinema&&!Notification.isSupported())return fallback();
@@ -502,7 +502,7 @@ ipcMain.on('lead-notification',(event,payload={})=>{
     notice.once('click',()=>{
       if(!mainWindow||mainWindow.isDestroyed())return;
       if(mainWindow.isMinimized())mainWindow.restore();mainWindow.show();mainWindow.focus();
-      mainWindow.webContents.send(cinema?'open-cinema':loan?'open-loans':'open-lead-requests',cinema?username:loan?String(payload.loanId||'').slice(0,24):'');
+      mainWindow.webContents.send(cinema?'open-cinema':'open-lead-requests',cinema?username:'');
     });
     if(cinema)notice.once('failed',fallback);notice.show();
   }catch{fallback();}

@@ -121,8 +121,8 @@ body.terra.graphite :is(.content:not(#tab-cs16):not(#tab-voxel):not(#tab-battles
 body.terra.graphite :is(.content:not(#tab-cs16):not(#tab-voxel):not(#tab-battleship),.hub-work-dialog,.desk-dialog,.desk-settings,.profile-card) a{color:var(--g-link)}
 body.terra.graphite :is(.content:not(#tab-cs16):not(#tab-voxel):not(#tab-battleship),.hub-work-dialog,.desk-dialog,.desk-settings,.profile-card) :is(input,textarea,select)::placeholder{color:var(--hub-muted);opacity:1}
 body.terra.graphite :is(.content:not(#tab-cs16):not(#tab-voxel):not(#tab-battleship),.hub-work-dialog,.desk-dialog,.desk-settings,.profile-card) :is(input,textarea,select){box-shadow:none}
-body.terra.graphite :is(.team-office,#braveInstall,#braveIntro,#tab-radio,.cin-bar-actions,.loans-action-buttons) button{font:500 12px 'Segoe UI',sans-serif;border:1px solid var(--g-border);background:var(--g-button);color:var(--g-strong);border-radius:6px;padding:9px 12px;min-height:35px;cursor:pointer;box-shadow:none}
-body.terra.graphite :is(.team-office,#braveInstall,#braveIntro,#tab-radio,.cin-bar-actions,.loans-action-buttons) button:hover:not(:disabled){background:var(--g-hover);border-color:var(--g-hover-line)}
+body.terra.graphite :is(.team-office,#braveInstall,#braveIntro,#tab-radio,.cin-bar-actions) button{font:500 12px 'Segoe UI',sans-serif;border:1px solid var(--g-border);background:var(--g-button);color:var(--g-strong);border-radius:6px;padding:9px 12px;min-height:35px;cursor:pointer;box-shadow:none}
+body.terra.graphite :is(.team-office,#braveInstall,#braveIntro,#tab-radio,.cin-bar-actions) button:hover:not(:disabled){background:var(--g-hover);border-color:var(--g-hover-line)}
 body.terra.graphite :is(.team-office,#braveInstall,#braveIntro,#tab-radio) button:disabled{opacity:.45;cursor:not-allowed}
 body.terra.graphite .team-office :is(h3,h4){color:var(--hub-text)}
 body.terra.graphite .team-office :is(article,.office-device,.office-match){border-color:var(--hub-line);background:var(--hub-field);border-radius:6px}
@@ -130,7 +130,7 @@ body.terra.graphite .team-office article{padding:12px;margin:8px 0}
 body.terra.graphite #braveIntro{display:flex;flex-wrap:wrap;align-items:center;gap:12px;padding:18px 22px!important;min-height:0;margin:0 0 12px}
 body.terra.graphite #braveIntro span{flex:1 1 300px;font-size:12px;color:var(--hub-muted);line-height:1.6}
 body.terra.graphite #braveIntro button{flex:none;margin:0}
-body.terra.graphite :is(.desk-settings,.desk-dialog,.hub-work-dialog,.profile-card,.loans-row,.loans-empty,.loans-detail-summary,.desk-access-person){border-radius:8px!important;box-shadow:none}
+body.terra.graphite :is(.desk-settings,.desk-dialog,.hub-work-dialog,.profile-card,.desk-access-person){border-radius:8px!important;box-shadow:none}
 body.terra.graphite :is(.desk-settings,.desk-dialog,.hub-work-dialog,.profile-card){box-shadow:0 24px 90px #0006}
 body.terra.graphite :is(.desk-dialog,.hub-work-dialog,.desk-settings) :is(h1,h2,h3){color:var(--hub-text)}
 body.terra.graphite :is(.desk-close,.desk-reset,.desk-done,.hub-work-close,.desk-access-person,.desk-primary,.call-done-action){border-radius:6px}
@@ -142,16 +142,11 @@ body.terra.graphite .call-returned{background:var(--g-danger-bg);color:var(--g-d
 body.terra.graphite .call-done-action{background:var(--g-success-bg);color:var(--g-success-text);border-color:var(--g-border)}
 body.terra.graphite .call-entry a{color:var(--g-link)}
 body.terra.graphite .calls-total{background:var(--g-active);color:var(--hub-text);border-color:var(--g-border)}
-body.terra.graphite :is(.loans-requested,.loans-assigned){background:var(--g-pending-bg);color:var(--g-pending-text)}
-body.terra.graphite :is(.loans-active,.loans-return_pending){background:var(--g-info-bg);color:var(--g-info-text)}
-body.terra.graphite .loans-closed{background:var(--g-success-bg);color:var(--g-success-text)}
-body.terra.graphite :is(.loans-overdue,.loans-rejected){background:var(--g-danger-bg);color:var(--g-danger-text)}
-body.terra.graphite .loans-badge{border-radius:5px}
 body.terra.graphite :is(button.red,.ban-btn,#offboardBtn){background:var(--g-danger-bg)!important;color:var(--g-danger-text)!important;border:1px solid #995a4a!important;border-radius:6px}
 body.terra.graphite #sendLeaveBtn{background:#d6fc76!important;color:#25321a!important;border-color:#d6fc76!important}
 body.terra.graphite :is(#adminForceRestartBtn,#adminNotifySendBtn){background:var(--g-pending-bg)!important;color:var(--g-pending-text)!important;border-color:#8f7942!important}
 body.terra.graphite .desk-configure:hover{background:var(--g-hover);border-color:var(--g-hover-line)}
-body.terra.graphite :is(.loans-history,.profile-stats>div,.feed-comments,.chat-online-panel,.pm-dialog,.admin-stats-table :is(th,td)){border-color:var(--hub-line)}
+body.terra.graphite :is(.profile-stats>div,.feed-comments,.chat-online-panel,.pm-dialog,.admin-stats-table :is(th,td)){border-color:var(--hub-line)}
 
 /* Communication, directory and personal tools retain their existing data and handlers. */
 body.terra.graphite :is(.chat-tab-card,.chat-card,.chat-message,.pm-message,.pm-dialog,.note-card,.feed-item,.worker-box,.truffles-box){border-radius:8px!important;background:var(--hub-panel)!important;color:var(--hub-text)!important;border-color:var(--hub-line)!important;box-shadow:none}

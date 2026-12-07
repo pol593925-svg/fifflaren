@@ -1,6 +1,13 @@
 // Bundled release snapshot, including this packaged release.
 window.HubReleaseHistory = [
   {
+    "tag": "v6.2.1",
+    "title": "Leads Hub 6.2.1 · Убраны крипто и займы",
+    "date": "2026-12-07T00:00:00.000Z",
+    "preview": false,
+    "body": "Leads Hub 6.2.1 · Убраны крипто и займы\n\n- Убран крипто-обозреватель из меню, смены и вспомогательных инструментов.\n- Убрана функция займа трюфелей, включая кнопку запроса, реестр и уведомления.\n"
+  },
+  {
     "tag": "v6.2.0",
     "title": "Leads Hub 6.2.0 · Лиды и заявки",
     "date": "2026-12-07T00:00:00.000Z",

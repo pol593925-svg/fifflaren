@@ -5,7 +5,7 @@ document.addEventListener('DOMContentLoaded', () => {
     leadsqueue:['Очередь заявок','Фифларен рассматривает запросы сотрудников'], dating:['Сайты знакомств','Справочник площадок команды'],
     hq:['Штаб','Команда и люди, с которыми ты работаешь'],
     shift:['Смена','Рабочее время и взаимные лиды'],
-    leave:['Отпроситься','Укажи время и причину отсутствия'], crypto:['Крипто','Обозреватели сетей и проверка транзакций'],
+    leave:['Отпроситься','Укажи время и причину отсутствия'],
     notes:['Заметки','Твоё пространство для мыслей и рабочих записей'],
     tasks:['Задачи','Держи важное в фокусе'], feed:['Лента','Новости, публикации и события команды'],
     approve:['Найти апрув','Быстрый поиск нужного подтверждения'], chat:['Чат команды','Обсуждай рабочие вопросы вместе'],
@@ -24,7 +24,7 @@ document.addEventListener('DOMContentLoaded', () => {
   for(const id of ['cs16','voxel','casino']){const original=nav.querySelector('[data-tab="'+id+'"]');if(original){original.title=sections[id][0];gameAliases.append(original);}}
   nav.append(gameAliases);
   const leisure=document.createElement('button');leisure.type='button';leisure.className='tab-btn';leisure.dataset.leisureMenu='true';leisure.title='Досуг';leisure.setAttribute('aria-label','Досуг');leisure.setAttribute('aria-haspopup','dialog');leisure.setAttribute('aria-controls','hubLeisureDialog');leisure.onclick=()=>window.HubLeisure?.open(leisure);const leisureIcon=document.createElement('span');leisureIcon.className='dock-icon';if(window.HubNavIcon)leisureIcon.append(window.HubNavIcon('leisure'));const leisureLabel=document.createElement('span');leisureLabel.className='dock-label';leisureLabel.textContent='Досуг';leisure.append(leisureIcon,leisureLabel);nav.append(leisure);
-  const groups=[['РАБОТА',['hq','shift','leadsqueue','leave','notes','tasks','crypto','dating']],['ОБЩЕНИЕ',['feed','chat','pm']],['ДОСУГ',['leisure','swipe','tops','battleship']],['УПРАВЛЕНИЕ',['radio','admin']]];
+  const groups=[['РАБОТА',['hq','shift','leadsqueue','leave','notes','tasks','dating']],['ОБЩЕНИЕ',['feed','chat','pm']],['ДОСУГ',['leisure','swipe','tops','battleship']],['УПРАВЛЕНИЕ',['radio','admin']]];
   for(const [label,ids] of groups){
     const group=document.createElement('div');group.className='hub-navGroup';
     const caption=document.createElement('div');caption.className='hub-navLabel';caption.textContent=label;group.append(caption);

@@ -89,13 +89,11 @@
   el('callsRefresh').onclick=()=>load().catch(()=>{});el('callsDate').onchange=()=>load().catch(()=>{});
   el('callsCopy').onclick=async()=>{try{await navigator.clipboard.writeText(rows.map(r=>[r.service||r.kind,r.link,r.user].join(' — ')).join('\n'));el('callsStatus').textContent='Список скопирован';}catch{el('callsStatus').textContent='Не удалось скопировать список';}};
   window.HubTeamCalls?.start(config,{access:setReviewAccess,accessError:error=>{if(!canReview)el('callsStatus').textContent=error.message;}});
-  window.HubLoans?.start(config);
   if(!config.token){el('callsStatus').textContent='Для личной вкладки нужен новый сервер. После его обновления войди заново.';return;}
   if(canReview)load().catch(()=>{});checkDigest();
  }
  function subscribe(socket){
   if(!options?.token)return;socket.emit('calls_subscribe',options.token);
-  window.HubLoans?.subscribe(socket);
   if(socket.__hubCallsBound)return;socket.__hubCallsBound=true;
   socket.on('connect',()=>{if(options?.token){socket.emit('calls_subscribe',options.token);loadLogs();window.HubTeamCalls?.refreshAccess();}});
   socket.on('calls_access_changed',access=>{if(!options)return;if(access&&typeof access.canReview==='boolean')setReviewAccess(access);window.HubTeamCalls?.refreshAccess();});

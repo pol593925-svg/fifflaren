@@ -1,7 +1,7 @@
 /* One workspace entry, with existing work screens kept as its subsections. */
 (function () {
   'use strict';
-  const builtins = [['shift', 'Сегодня'], ['hq', 'Штаб'], ['leadsqueue', 'Заявки'], ['leave', 'Отпроситься'], ['notes', 'Заметки'], ['tasks', 'Задачи'], ['crypto', 'Крипто'], ['dating', 'Сайты знакомств']];
+  const builtins = [['shift', 'Сегодня'], ['hq', 'Штаб'], ['leadsqueue', 'Заявки'], ['leave', 'Отпроситься'], ['notes', 'Заметки'], ['tasks', 'Задачи'], ['dating', 'Сайты знакомств']];
   const entries = new Map();
   const custom = new Map();
   let ready = false, source, navigation, buttons, workGroup;
@@ -60,7 +60,7 @@
     button.type = 'button';
     button.className = 'desk-work-tab';
     button.dataset.workTab = entry.id;
-    if (window.HubNavIcon) button.append(window.HubNavIcon(entry.id === 'loans' ? 'salary' : entry.id));
+    if (window.HubNavIcon) button.append(window.HubNavIcon(entry.id));
     const label = document.createElement('span'); label.textContent = entry.label; button.append(label);
     button.addEventListener('click', () => open(entry.id));
     buttons.append(button);

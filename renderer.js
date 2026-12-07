@@ -20,7 +20,6 @@ const cinemaPC={
 };
 const { io } = require("socket.io-client");
 ipcRenderer.on('open-lead-requests',()=>HubLeads.open());
-ipcRenderer.on('open-loans',(_event,id)=>window.HubLoans?.open(id));
 ipcRenderer.on('open-cinema',(_event,nick)=>window.HubCinema?.openNotice(nick));
 ipcRenderer.on('cinema-notice-fallback',(_event,p)=>window.HubCinema?.fallback(p));
 
@@ -43,12 +42,12 @@ function localDateStr(d = new Date()) {
 
 // ==================== АВТОРИЗАЦИЯ ====================
 document.addEventListener("DOMContentLoaded", () => {
-  window.HubReleaseIntro?.start({version:'6.2.0'});
+  window.HubReleaseIntro?.start({version:'6.2.1'});
   HubLogin.mount({server:SERVER_API_URL,ipc:ipcRenderer,offboard:()=>HubAccess.offer(false),onAuthenticated:async data=>{
     currentUser=data.username;currentRole=data.role||'user';currentProfileToken=data.callsToken;
     const account={username:data.username,token:data.callsToken,server:SERVER_API_URL,io,cinemaPC,radioPC,openCinemaDrink,cinemaFullscreen:on=>ipcRenderer.send('cinema-fullscreen',on),notify:payload=>ipcRenderer.send('lead-notification',payload)};
     const api=async(route,init={})=>{const response=await fetch(SERVER_API_URL+route,{...init,headers:{Authorization:'Bearer '+data.callsToken,'Content-Type':'application/json',...(init.headers||{})}});const result=await response.json();if(!response.ok||!result.success)throw Error(result.message||'Не удалось выполнить запрос');return result;};
-    HubLeads.start(account);window.HubOffice?.start(account);HubAccess.start(account);HubRadio.start(account);HubLoans.start(account);
+    HubLeads.start(account);window.HubOffice?.start(account);HubAccess.start(account);HubRadio.start(account);
     window.HubHunts?.start(account,{api,canReview:()=>data.username.toLowerCase()==='fifflaren'});
     HubGames.configure(account);
     HubAssistance.configure(account);
@@ -124,7 +123,6 @@ document.addEventListener("DOMContentLoaded", () => {
   bindClick("copyBtn", copyReport);
   bindClick("sendOvertimeBtn", sendOvertime);
   bindClick("sendLeaveBtn", sendLeave);
-  bindClick("openExplorerBtn", openExplorer);
   bindClick("saveNotesBtn", saveNotes);
   bindClick("adminNotifySendBtn", () => sendAdminNotification());
   bindClick("adminForceRestartBtn", sendForceRestart);
@@ -284,7 +282,7 @@ function initSocketConnection(username) {
     console.log("Подключено к серверу чата");
     socket.emit('join_chat', username);
     HubLeads.subscribe(socket);
-    HubAccess.subscribe(socket);HubLoans.subscribe(socket);
+    HubAccess.subscribe(socket);
 
   });
 
@@ -684,26 +682,6 @@ function sendLeave() {
 
   const status = document.getElementById("leaveStatus");
   if (status) { status.innerText = "✅ Запрос отправлен!"; setTimeout(() => status.innerText = "", 3000); }
-}
-
-// ==================== КРИПТО ЭКСПЛОРЕР ====================
-function openExplorer() {
-  const net = document.getElementById("network")?.value || "bsc";
-  const raw = document.getElementById("cryptoQuery")?.value.trim() || "";
-  if (!raw) { alert("Введите хэш или адрес!"); return; }
-
-  const clean = raw.split("/").pop().split("?")[0].trim();
-  let url = "";
-
-  if (net === "arkham") url = "https://platform.arkhamintelligence.com/explorer/address/" + clean;
-  else if (net === "pi") url = "https://blockexplorer.minepi.com/mainnet/search?q=" + encodeURIComponent(clean);
-  else if (net === "bsc") url = "https://bscscan.com/search?q=" + encodeURIComponent(clean);
-  else if (net === "tron") url = "https://tronscan.org/#/search/" + encodeURIComponent(clean);
-  else if (net === "eth") url = "https://etherscan.io/search?q=" + encodeURIComponent(clean);
-  else if (net === "btc") url = "https://blockchair.com/search?q=" + encodeURIComponent(clean);
-  else if (net === "sol") url = "https://solscan.io/account/" + encodeURIComponent(clean);
-
-  window.open(url, "_blank");
 }
 
 // ==================== ЗАМЕТКИ ====================

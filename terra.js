@@ -68,7 +68,7 @@ document.addEventListener('DOMContentLoaded', () => {
     ring.append(actions,secondary);
     const tools=build('section','terra-work-tools');tools.append(build('h4','','Рабочие инструменты'));
     const grid=build('div','terra-tool-grid');tools.append(grid);
-    const ids=['hq','notes','leave','crypto','leadsqueue','dating'];
+    const ids=['hq','notes','leave','leadsqueue','dating'];
     for(const id of ids){
       const original=getButton(id);if(!original)continue;
       const b=build('button');b.type='button';b.dataset.terraTool=id;b.append(icon(id),build('span','',original.title));b.onclick=()=>{if(allowed(original))original.click();};grid.append(b);

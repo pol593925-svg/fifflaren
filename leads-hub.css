@@ -1,0 +1,28 @@
+.lead-feed-card h3,.dating-sites-hero h3{margin:0}
+.lead-feed-heading{display:flex;align-items:center;justify-content:space-between;gap:12px}
+.lead-feed-card>p[role=status],#leadQueueStatus{color:var(--hub-muted,#aab2bc);font-size:12px}
+.lead-request-entry,.mutual-lead-entry{display:flex;flex-direction:column;gap:9px;padding:14px;margin:10px 0;border:1px solid var(--hub-line,#343b43);border-radius:14px;background:var(--hub-raised,#20262d);min-width:0}
+.lead-author{display:flex;align-items:center;gap:8px;min-width:0;color:var(--hub-text,#eff2f5)}
+.lead-author strong{overflow-wrap:anywhere}.lead-author small{margin-left:auto;color:var(--hub-muted,#aab2bc);white-space:nowrap}
+.lead-avatar{width:30px;height:30px;display:grid;place-items:center;flex:none;border-radius:50%;background:var(--hub-soft,#303a43);color:var(--hub-accent,#a8ef55);font-weight:700;overflow:hidden}
+.lead-avatar img{width:100%;height:100%;object-fit:cover}
+.lead-request-heading{display:flex;align-items:center;justify-content:space-between;gap:10px}
+.lead-request-value{margin:0;font-weight:700;overflow-wrap:anywhere;color:var(--hub-text,#eff2f5)}
+.lead-request-details,.mutual-lead-entry p{margin:0;white-space:pre-wrap;overflow-wrap:anywhere;color:var(--hub-muted,#aab2bc);font-size:13px}
+.lead-status{border-radius:999px;padding:4px 10px;font-size:11px;font-weight:700;white-space:nowrap}
+.lead-status-pending{background:#c7922b22;color:#efbf5c}.lead-status-done{background:#53bd7922;color:#75d795}.lead-status-rejected{background:#dc536122;color:#ff8690}
+.lead-review-actions{display:flex;align-items:center;gap:8px;flex-wrap:wrap}.lead-review-actions button{width:auto;flex:0 1 auto;padding:8px 14px}.lead-review-message{flex:1 1 100%;color:var(--hub-muted,#aab2bc)}
+.lead-empty{margin:10px 0;color:var(--hub-muted,#aab2bc);font-size:13px}
+.lead-request-actions{display:flex;gap:8px;flex-wrap:wrap;margin-top:8px}.lead-request-action{flex:1;min-width:145px;justify-content:center}
+.lead-request-dialog{width:min(520px,calc(100vw - 28px));max-height:calc(100vh - 28px);overflow:auto}
+.lead-request-dialog h2{margin:0 36px 16px 0}.lead-request-dialog form{display:grid;gap:10px}.lead-request-dialog label{font-size:12px;color:var(--hub-muted,#aab2bc)}
+.lead-request-dialog input,.lead-request-dialog textarea{width:100%;box-sizing:border-box}.lead-form-status{min-height:18px;margin:0;color:var(--hub-muted,#aab2bc);font-size:12px}
+.dating-sites-hero{display:grid;gap:10px}.dating-sites-hero p{margin:0;color:var(--hub-muted,#aab2bc)}.dating-sites-hero input{max-width:560px}.dating-sites-hero [role=status]{font-size:12px;color:var(--hub-muted,#aab2bc)}
+.dating-site-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(190px,1fr));gap:10px}
+.dating-site-card{min-width:0;padding:14px;border:1px solid var(--hub-line,#343b43);border-radius:12px;background:var(--hub-panel,#1c2229);color:var(--hub-text,#eff2f5);overflow-wrap:anywhere}
+.dating-site-card a{color:var(--hub-accent,#a8ef55);text-decoration:none}.dating-site-card a:hover{text-decoration:underline}
+@media(max-width:560px){.lead-author small{font-size:10px}.lead-review-actions button{flex:1}.dating-site-grid{grid-template-columns:repeat(2,minmax(0,1fr))}}
+.lead-queue-overview { display:flex; align-items:center; justify-content:space-between; gap:20px; }
+.lead-queue-total { display:grid; justify-items:center; min-width:86px; padding:12px; border-radius:14px; background:rgba(69,120,91,.14); }
+.lead-queue-total b { font-size:26px; }
+.lead-queue-total span { font-size:11px; opacity:.75; }

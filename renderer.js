@@ -19,11 +19,10 @@ const cinemaPC={
   }
 };
 const { io } = require("socket.io-client");
-ipcRenderer.on('open-calls',(_event,date)=>HubCalls.open(date));
+ipcRenderer.on('open-lead-requests',()=>HubLeads.open());
 ipcRenderer.on('open-loans',(_event,id)=>window.HubLoans?.open(id));
 ipcRenderer.on('open-cinema',(_event,nick)=>window.HubCinema?.openNotice(nick));
 ipcRenderer.on('cinema-notice-fallback',(_event,p)=>window.HubCinema?.fallback(p));
-ipcRenderer.on('calls-tick',()=>HubCalls.checkDigest());
 
 const notesFilePath = path.join(process.cwd(), 'notes.txt');
 
@@ -31,11 +30,12 @@ let socket = null;
 let currentUser = "";      // ник текущего пользователя
 let currentRole = "user";  // 'admin' или 'user'
 let currentProfileToken = ''; // authenticated profile reads; memory only
-let exchangeEntries = null;
 let onlineNicks = [];      // кто онлайн в чате (для точек в Штабе)
 
 // Состояние смены
 let timerInterval = null, startTimeMs = null, startTimeStr = "", count = 0, isWorking = false;
+const SHIFT_STATE_KEY = 'leads_hub_shift_state';
+try { localStorage.removeItem('shift_state'); } catch {}
 
 function localDateStr(d = new Date()) {
   return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
@@ -43,12 +43,15 @@ function localDateStr(d = new Date()) {
 
 // ==================== АВТОРИЗАЦИЯ ====================
 document.addEventListener("DOMContentLoaded", () => {
-  window.HubReleaseIntro?.start({version:'6.1.4'});
+  window.HubReleaseIntro?.start({version:'6.2.0'});
   HubLogin.mount({server:SERVER_API_URL,ipc:ipcRenderer,offboard:()=>HubAccess.offer(false),onAuthenticated:async data=>{
     currentUser=data.username;currentRole=data.role||'user';currentProfileToken=data.callsToken;
-    HubCalls.start({username:data.username,token:data.callsToken,server:SERVER_API_URL,io,cinemaPC,radioPC,openCinemaDrink,cinemaFullscreen:on=>ipcRenderer.send('cinema-fullscreen',on),notify:payload=>ipcRenderer.send('call-notification',payload)});
-    HubGames.configure({username:data.username,token:data.callsToken,server:SERVER_API_URL,io});
-    HubAssistance.configure({username:data.username,token:data.callsToken,server:SERVER_API_URL,io});
+    const account={username:data.username,token:data.callsToken,server:SERVER_API_URL,io,cinemaPC,radioPC,openCinemaDrink,cinemaFullscreen:on=>ipcRenderer.send('cinema-fullscreen',on),notify:payload=>ipcRenderer.send('lead-notification',payload)};
+    const api=async(route,init={})=>{const response=await fetch(SERVER_API_URL+route,{...init,headers:{Authorization:'Bearer '+data.callsToken,'Content-Type':'application/json',...(init.headers||{})}});const result=await response.json();if(!response.ok||!result.success)throw Error(result.message||'Не удалось выполнить запрос');return result;};
+    HubLeads.start(account);window.HubOffice?.start(account);HubAccess.start(account);HubRadio.start(account);HubLoans.start(account);
+    window.HubHunts?.start(account,{api,canReview:()=>data.username.toLowerCase()==='fifflaren'});
+    HubGames.configure(account);
+    HubAssistance.configure(account);
     localStorage.setItem('global_worker_nick',data.username);localStorage.setItem('support_hub_user',data.username);
     applyNickToApp(data.username);loadHQRoster();
     if(currentRole==='admin')setupAdminPanel();
@@ -76,7 +79,7 @@ document.addEventListener("DOMContentLoaded", () => {
       if (tabName === 'hq') loadHQRoster();
       if (tabName === 'tasks') loadTasks();
       if (tabName === 'salary') loadSalary();
-      if (tabName === 'mycalls') HubCalls.load();
+      if (tabName === 'leadsqueue') HubLeads.loadQueue();
       if (tabName === 'casino') casinoEnter();
       if (tabName === 'feed') loadFeed();
       if (tabName === 'pm') { loadPmInbox(); loadPmChat(); }
@@ -98,15 +101,9 @@ document.addEventListener("DOMContentLoaded", () => {
     console.error("Ошибка чтения файла заметок:", err);
   }
 
-  HubExchanges.configure({isAdmin:()=>currentRole==='admin',save:async(row,website,logo)=>{
-    const res=await fetch(SERVER_API_URL+'/api/admin/exchanges/media',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({adminUsername:currentUser,section:row.section,name:row.name,condition:row.condition||'',website,logo})});
-    const data=await res.json();if(!res.ok||!data.success)throw Error(data.message||'Не удалось сохранить сайт');
-  }});
   loadShiftState();
   initChatUI();
-  loadExchangesFromServer(); // подменяет статику справочника данными с сервера
   loadTeamsForAuth();        // список команд для регистрации
-  renderExchangeLists();
 
   // Дата по умолчанию в админке
   const evDate = document.getElementById("adminEventsDate");
@@ -122,13 +119,10 @@ document.addEventListener("DOMContentLoaded", () => {
 
   bindClick("startBtn", toggleShift);
   bindClick("stopBtn", finishShift);
-  bindClick("addOneBtn", () => addCountWithLog(1));
-  bindClick("addFiveBtn", () => addCount(5));
-  bindClick("subOneBtn", () => addCount(-1));
+  bindClick("addOneBtn", addMutualLead);
   bindClick("resetShiftBtn", resetShift);
   bindClick("copyBtn", copyReport);
   bindClick("sendOvertimeBtn", sendOvertime);
-  bindClick("sendCallBtn", sendCallEntry);
   bindClick("sendLeaveBtn", sendLeave);
   bindClick("openExplorerBtn", openExplorer);
   bindClick("saveNotesBtn", saveNotes);
@@ -173,13 +167,10 @@ document.addEventListener("DOMContentLoaded", () => {
   bindClick("adminEventsLoadBtn", loadAdminEvents);
   bindClick("adminStatsLoadBtn", loadAdminStats);
   bindClick("adminTeamAddBtn", addAdminTeam);
-  bindClick("adminExAddBtn", addAdminExchange);
   // 3.3.0: ЗП и открытие ссылок
   bindClick("salaryLoadBtn", loadSalary);
   bindClick("adminLinkSendBtn", sendAdminLink);
 
-  const exchangeSearchInput = document.getElementById("exchangeSearchInput");
-  if (exchangeSearchInput) exchangeSearchInput.addEventListener("input", handleExchangeSearch);
 
   // Баннер обновления
   ipcRenderer.on('update_downloaded', () => {
@@ -282,23 +273,6 @@ async function loadHQRoster() {
   }
 }
 
-// Справочник бирж с сервера (fallback — статика из кода, если сервер не ответил)
-async function loadExchangesFromServer() {
-  try {
-    const res = await fetch(`${SERVER_API_URL}/api/exchanges`);
-    const data = await res.json();
-    if (!data.success || !data.exchanges || !data.exchanges.length) return; // оставляем статику
-
-    exchangeEntries = data.exchanges;
-    exchangesYes = data.exchanges.filter(e => e.section === 'yes').map(e => e.name);
-    exchangesCondition = data.exchanges.filter(e => e.section === 'condition').map(e => ({ name: e.name, condition: e.condition }));
-    exchangesNo = data.exchanges.filter(e => e.section === 'no').map(e => e.name);
-    renderExchangeLists();
-  } catch (e) {
-    console.warn("Справочник с сервера недоступен, используется локальная копия");
-  }
-}
-
 // ==================== SOCKET.IO, ЧАТ, УВЕДОМЛЕНИЯ ====================
 function initSocketConnection(username) {
   if (socket) socket.disconnect();
@@ -309,7 +283,8 @@ function initSocketConnection(username) {
   socket.on('connect', () => {
     console.log("Подключено к серверу чата");
     socket.emit('join_chat', username);
-    HubCalls.subscribe(socket);
+    HubLeads.subscribe(socket);
+    HubAccess.subscribe(socket);HubLoans.subscribe(socket);
 
   });
 
@@ -532,12 +507,12 @@ async function checkTruffles() {
 
 // ==================== СМЕНА: ТАЙМЕР, ЛОГИ, ОВЕРТАЙМЫ ====================
 function getShiftState() {
-  try { return JSON.parse(localStorage.getItem('shift_state') || '{}'); }
+  try { return JSON.parse(localStorage.getItem(SHIFT_STATE_KEY) || '{}'); }
   catch { return {}; }
 }
 
 function saveShiftState() {
-  localStorage.setItem('shift_state', JSON.stringify({
+  localStorage.setItem(SHIFT_STATE_KEY, JSON.stringify({
     isWorking, startTimeMs, startTimeStr, count
   }));
 }
@@ -594,16 +569,19 @@ function startTimerLoop() {
   timerInterval = setInterval(tick, 1000);
 }
 
-// +1 лог: уходит в базу сервера и в таблицу (со ссылкой и комментарием)
-async function addCountWithLog(val) {
-  const status=document.getElementById('logStatus'),button=document.getElementById('addOneBtn');
+// Mutual lead: save the number and its source before updating the shift count.
+async function addMutualLead() {
+  const status=document.getElementById('leadStatus'),button=document.getElementById('addOneBtn');
   if(!isWorking||button.disabled)return;
-  const link=document.getElementById('logLinkInput').value.trim(),comment=document.getElementById('logCommentInput').value.trim();
-  if(!link||!comment){if(status)status.textContent='Добавь ссылку и информацию по логу.';return;}
-  try{const url=new URL(link);if(!['https:','http:'].includes(url.protocol))throw Error();}catch{if(status)status.textContent='Укажи корректную ссылку http:// или https://';return;}
+  const number=document.getElementById('leadNumberInput').value.trim();
+  const sourceWebsite=document.getElementById('leadSourceInput').value.trim();
+  const note=document.getElementById('leadNoteInput').value.trim();
+  if(!number||!sourceWebsite){if(status)status.textContent='Укажи номер лида и сайт, откуда он пришёл.';return;}
   button.disabled=true;if(status)status.textContent='Сохраняем…';
-  try{await HubCalls.submitLog({link,comment});
-    addCount(val);sendToGoogleSheet({type:'Логи',nick:currentUser,link,comment});document.getElementById('logLinkInput').value='';document.getElementById('logCommentInput').value='';document.dispatchEvent(new Event('hub:log-sent'));
+  try{await HubLeads.submitMutualLead({number,sourceWebsite,note,requestId:crypto.randomUUID()});
+    addCount(1);
+    document.getElementById('leadNumberInput').value='';document.getElementById('leadSourceInput').value='';document.getElementById('leadNoteInput').value='';
+    if(status)status.textContent='Взаимный лид добавлен.';document.dispatchEvent(new Event('hub:lead-sent'));
   }catch(error){if(status)status.textContent=error.message||'Ошибка сети. Попробуй ещё раз.';}finally{button.disabled=false;}
 }
 
@@ -627,17 +605,17 @@ function finishShift() {
   document.getElementById("startBtn").style.display = "inline-block";
   document.getElementById("stopBtn").style.display = "none";
 
-  const report = `📋 Отчёт по смене\nСотрудник: ${currentUser}\nДата: ${localDateStr()}\nНачало: ${startTimeStr}\nКонец: ${endTimeStr}\nДлительность: ${hrs} ч. ${mins} мин.\nОбработано логов: ${count}`;
+  const report = `📋 Отчёт по смене\nСотрудник: ${currentUser}\nДата: ${localDateStr()}\nНачало: ${startTimeStr}\nКонец: ${endTimeStr}\nДлительность: ${hrs} ч. ${mins} мин.\nВзаимных лидов: ${count}`;
 
   // Смена уходит в базу — админ видит её в «События по датам»
-  sendEventToServer('shift', { start: startTimeStr, end: endTimeStr, duration: `${hrs} ч. ${mins} мин.`, logs: count });
+  sendEventToServer('shift', { start: startTimeStr, end: endTimeStr, duration: `${hrs} ч. ${mins} мин.`, mutualLeads: count });
 
   const reportBox = document.getElementById("reportBox");
   if (reportBox) { reportBox.textContent = report; reportBox.style.display = "block"; }
   const copyBtn = document.getElementById("copyBtn");
   if (copyBtn) copyBtn.style.display = "inline-block";
 
-  localStorage.removeItem('shift_state');
+  localStorage.removeItem(SHIFT_STATE_KEY);
 }
 
 function resetShift() {
@@ -652,7 +630,7 @@ function resetShift() {
   if (reportBox) reportBox.style.display = "none";
   const copyBtn = document.getElementById("copyBtn");
   if (copyBtn) copyBtn.style.display = "none";
-  localStorage.removeItem('shift_state');
+  localStorage.removeItem(SHIFT_STATE_KEY);
 }
 
 function copyReport() {
@@ -687,17 +665,6 @@ function sendOvertime() {
 
   const status = document.getElementById("overtimeStatus");
   if (status) { status.innerText = "✅ Овертайм добавлен!"; setTimeout(() => status.innerText = "", 3000); }
-}
-
-// ==================== КОЛЫ ====================
-async function sendCallEntry() {
-  const callType=document.getElementById('callTypeSelect').value,serviceName=document.getElementById('callServiceName').value.trim(),callLink=document.getElementById('callLinkInput').value.trim(),callNote=document.getElementById('callNoteInput').value.trim();
-  const status=document.getElementById('callStatus'),button=document.getElementById('sendCallBtn');
-  if(!serviceName||!callLink){status.textContent='Укажи название и ссылку.';return;}
-  button.disabled=true;status.textContent='Отправляем…';
-  try{await HubCalls.submit({callType,serviceName,callLink,callNote});sendToGoogleSheet({type:'Колы',nick:currentUser,callType,serviceName,callLink,callNote});
-    for(const id of ['callServiceName','callLinkInput','callNoteInput'])document.getElementById(id).value='';status.textContent='Колл отправлен · В ожидании';document.dispatchEvent(new Event('hub:call-sent'));
-  }catch(e){status.textContent=e.message;}finally{button.disabled=false;}
 }
 
 // ==================== ОТПРОСИТЬСЯ ====================
@@ -759,136 +726,6 @@ function applyNickToApp(username) {
   if (shiftNickEl) shiftNickEl.value = username;
 }
 
-let exchangesYes = [
-  "1xBet", "3commas", "aarman.com", "account.bcx.ba", "ACY.COM", "altex.mn", "app.airtm.com", "app.btcmarkets.net", "app.simplefx.com", "arbitrageth", "ascendex.com", "astekbet.com", "ATX", "axieinfinity.com", "axiom.trade", "bc.game", "betfury.com", "betterx.io", "bikingex.com", "binance.com", "binance.info", "binance.me", "binance.th", "binance.tr", "bingx.com", "bitazza.com", "bitbank.cc", "bitcasino.io", "bitfinex.com", "bitget.com", "bitgo.com", "bitmart.com", "bitmex.com", "bitnet.ge", "bitopro", "bitpanda.com", "bitpoint", "bitqik.com", "bitrue", "bitso.com", "bitstamp.com", "bitstreetx", "bittradex", "bittworld.com", "bitunix.com", "blockchain.com", "blocktrade.com", "blofin.com", "btcc.com", "buda.com", "buenbit.com/", "bull-ex.com", "bybit.com", "bydfi.com", "bytick.com", "ceres-finance.com", "cex.io", "client.bitharvest.io", "coin.z.com", "coinbase.com", "coincheck", "coindepo.com", "coinex.com", "Coinext", "coinhako", "coinhub.mn", "Coinone", "coins.ph", "coinshub.mn", "coinspot.com", "coinstash.com.au", "coinstore.com", "cointree.com", "coinw.com", "Covest.pro", "crypsity.com", "cryptal.com", "crypto.com", "csgoempire.com", "cwallet.com", "decrypto.la", "Deribit", "digifinex", "digitalsurge.com.au", "easicoin", "efsanetr.com", "ether.fi", "exchange.fastex.com", "f2pool.com", "fcxtrade.com", "fiahub.com", "finandy.com", "fiwind.io", "fiybit.com", "flipster.io", "fortunomarkets.com", "fpmarkets.com", "fusionmarkets.com", "gamdom", "gate.io", "gemini.com", "globalprime.com", "hapiapp.com", "hashkey.com", "hata.io", "hotbit.com", "htfx.com", "https://attlas.io/", "https://bitflyer.com", "https://dzhlwk.com", "https://grvt.io/exchange/strategies", "https://hexn.io", "https://kms.kinesis.money/", "https://mycoins.ge/", "https://portal.blueberrymarkets.com", "https://safetrade.com/", "https://swyftx.com/", "https://weex.exchange", "https://www.alchemy.com/", "https://www.btse.com/", "https://www.independentreserve.com/", "https://www.mountainwolf.com", "https://www.zoomex.com/", "https://xpo.ru", "htx.com", "idax.com", "ijex.net/pc/#/home", "indodax.com", "KAST.com", "kraken.com", "kryptex.com", "kucoin.com", "latoken", "lazzaglobal.com", "lbank.com", "lobstr.co", "luno.com", "max.maicoin.com", "maxifyfx.com", "mercadobitcoin", "mercadobitcoin.com.br", "meru.com", "mexc.com", "mobee.io", "MOTFX", "multibankfx.com", "mystake", "nexo.com", "NiceHash", "noones.com", "novadax.com", "okx.com", "One royal", "opensea.io", "optgobroker.com", "orangex.com", "orbixtrade.com", "osl.com", "p2pb2b.com", "paribu", "paxfull", "pdax.ph", "phemex.com", "picnic.com", "Pinetwork", "pintu.co.id", "pionex.com", "pluang.com", "polaris-io.com", "poloniex.com", "polymarket", "portal.fxgt.com/", "Primefort", "primexbt.com", "probit.com", "quickswap.exchange", "redotpay", "reku.id", "remitano.com", "salepoint.io", "solcasino.io", "solflare", "strifor.biz", "sun.win", "tapbit.com", "tokenizemalaysia.com", "TokoCrypto", "toobit.com", "trade.50x.com", "tradequo.com", "TradeSilvania", "trading.bridgemarkets.global", "trading.quantfury.com", "ttx.vip", "Valr.com", "viabtc.com", "wazirx.com", "websea.com", "webtrader.kimonsage.co", "wefi.co", "whitebit.com", "whiteforex.com", "WOOX", "www.altcointrader.co.za/", "www.hotcoin.com/", "x-meta.com", "xchengeon.io", "XT.com", "yeet.com", "youholder.com", "yubit", "zaifjp.com", "eormc.id"
-];
-
-let exchangesCondition = [
-  { name: "Alpari", condition: "Должны быть депы в крипте" },
-  { name: "app.alpaca.markets", condition: "гео которые можно передавать\n\nAndorra\nAngola\nAntarctica\nAntigua and Barbuda\nArgentina\nArmenia\nAruba\nAustralia\nAzerbaijan\nBahamas\nBahrain\nBarbados\nBelize\nBenin\nBermuda\nBhutan\nBolivia (Plurinational State of)\nBonaire, Sint Eustatius and Saba\nBotswana\nBouvet Island\nBritish Indian Ocean Territory\nBrunei Darussalam\nBurkina Faso\nCambodia\nCameroon\nCape Verde\nCayman Islands\nChad\nChile\nChristmas Island\nCocos (Keeling Islands)\nColombia\nComoros\nCook Islands\nCosta Rica\nCuraçao\nDjibouti\nDominica\nDominican Republic\nEcuador\nEl Salvador\nEquatorial Guinea\nEritrea\nEthiopia\nFalkland Islands (Malvinas)\nFaroe Islands\nFiji\nFrench Guiana\nFrench Polynesia\nFrench Southern Territories\nGabon\nGambia\nGeorgia\nGhana\nGibraltar\nGreenland\nGrenada\nGuadeloupe\nGuam\nGuernsey\nGuyana\nHeard Island and McDonald Islands\nHoly See\nHonduras\nIndia\nIndonesia\nIsle of Man\nIsrael\nJamaica\nJapan\nJersey\nKazakhstan\nKenya\nKiribati\nKorea (Republic of)\nKyrgyzstan\nLao People's Democratic Republic\nLesotho\nMacau\nMadagascar\nMalawi\nMalaysia\nMaldives\nMarshall Islands\nMartinique\nMauritania\nMauritius\nMayotte\nMexico\nMicronesia (Federal States of)\nMonaco\nMongolia\nMontserrat\nNauru\nNew Caledonia\nNew Zealand\nNiue\nNorfolk Island\nNorthern Mariana Islands\nOman\nPapua New Guinea\nParaguay\nPeru\nPhilippines\nPitcairn Islands\nRwanda\nRéunion\nSaint Barthélemy\nSaint Helena, Ascension and Tristan da Cunha\nSaint Kitts and Nevis\nSaint Lucia\nSaint Martin (Dutch part)\nSaint Martin (French part)\nSaint Pierre and Miquelon\nSaint Vincent and the Grenadines\nSan Marino\nSao Tome and Principe\nSaudi Arabia\nSenegal\nSeychelles\nSierra Leone\nSolomon Islands\nSouth Africa\nSouth Georgia and the South Sandwich Islands\nSri Lanka\nSuriname\nSvalbard and Jan Mayen\nSwaziland\nSwitzerland\nTajikistan\nTimor-Leste\nTogo\nTokelau\nTonga\nTurkmenistan\nTurks and Caicos Islands\nTuvalu\nUnited Arab Emirates\nUnited Kingdom\nUnited States Minor Outlying Islands\nUruguay\nUzbekistan\nVanuatu\nVietnam\nVirgin Islands (British)\nVirgin Islands (U.S.)\nWallis and Futuna\nZambia\n" },
-  { name: "app.cocos.capital", condition: "наличие у кх других бирж" },
-  { name: "app.libertex.org", condition: "KYC verified" },
-  { name: "Axi.com", condition: "крипто" },
-  { name: "axitrade", condition: "депы в крипте" },
-  { name: "bank", condition: "челленжи 25000" },
-  { name: "bdswiss.com", condition: "выводы тем же методом что и депы" },
-  { name: "binance.us", condition: "Если зарегано не на доки USA" },
-  { name: "binomo.com/en-en", condition: "там условия вывод в крипту" },
-  { name: "bithumb.com", condition: "условия- не подключен cacao talk" },
-  { name: "bitkub", condition: "ПАСКЕЙ не должен стоять / GOOGLE PASSWORD MANAGER" },
-  { name: "Blackbull.com", condition: "вывод только на тот метод, с которого ты депал" },
-  { name: "Btcdana.com", condition: "надо что бы кх депал с крипты" },
-  { name: "BtcTurk", condition: "НАЛИЧИЕ ВТОРОГО УРОВНЯ ВЕРИФА" },
-  { name: "bullwaves", condition: "сколько деп столько вывод" },
-  { name: "cap", condition: "вывод тем же способом что и деп" },
-  { name: "castlemarket", condition: "тем же способом что и деп" },
-  { name: "centfx.com", condition: "На кош с которого депали точно лезет через день, на другие кошы ещё не пробовали" },
-  { name: "clientportal.axi.com", condition: "вывод тем же способом что и деп" },
-  { name: "connextfx.com", condition: "вывод только если в Payment Details есть крипто кош и он у нас есть ну или биржа с кототрой выводим" },
-  { name: "cp.neex.com", condition: "деп в крипте" },
-  { name: "crm.rs-fin.com", condition: "Скорее всего депы в крипте. Может реджектнуть вывод и прислать письмо: Выбранная валюта вывода не соответствует доступным вариантам вывода средств с вашего счета.Пожалуйста, выберите канал вывода средств [MYR] для вашего запроса" },
-  { name: "cxmdirect.com", condition: "деп крипто" },
-  { name: "dafabet.com", condition: "" },
-  { name: "dbgvn.com", condition: "Деп в крипте" },
-  { name: "deel.com", condition: "" },
-  { name: "deriv.com", condition: "deriv можна вывести а крипту только то что ты и депал" },
-  { name: "direct.fxpro.group/en/wallet", condition: "деп в крипте(сколько депнув столько вивел)" },
-  { name: "Dominio markets", condition: "депы в крипте." },
-  { name: "dooprime.com", condition: "можно вывести в крипте только если кх депал в ней" },
-  { name: "ecmarkets.com", condition: "крипто деп" },
-  { name: "ExclusiveMarkets", condition: "депы в крипте." },
-  { name: "exness.com", condition: "Если был депозит в крипте / если деньги с affiliate то можно также в крипте выводить" },
-  { name: "Exnova", condition: "если ты депал с крипты с коша например то ты можешь вывести только ту сумму которую депнул и только туда от куда депнул" },
-  { name: "ezinvest.com", condition: "сверить кош с андр студио где указано(мигрировано)в пи скане меин нете" },
-  { name: "fbs.com", condition: "Можно вывести то что депалось с крипты" },
-  { name: "FundingPips", condition: "челенджи, вывод в крипту возможен но при условии что к наторговал в + на челлендже (2-3 успешно выполненных челенджа)" },
-  { name: "Gmimarkets", condition: "dep crypto" },
-  { name: "gntcapital.com", condition: "деп в крипте" },
-  { name: "goonus.io", condition: "Если доступны к свапу VNDC" },
-  { name: "grandcapital.net", condition: "dep crypto" },
-  { name: "hfm.com", condition: "деп крипта (Вывод по тотп + апрув по почте )" },
-  { name: "hmarkets.com", condition: "Добавлю с условием Вывод возможно в том же обьеме что и деп Деп должен быть в крипте" },
-  { name: "https://app.mitrade.com/", condition: "" },
-  { name: "https://fx.katoprime.com/", condition: "деп с крипты" },
-  { name: "https://my.metadoro.com", condition: "Должны быть выполнены челенджи https://trader.spiceprop.org/(основная где балик челенджы)" },
-  { name: "https://my.motforex.com", condition: "" },
-  { name: "https://neuronmarkets.com", condition: "вывод тем же способом что и депался" },
-  { name: "https://rf-zone.rebelsfunding.com/", condition: "rebelsfunding - 80к челендж как и rf-trader" },
-  { name: "https://www.owmarkets.com/", condition: "с условием деп в крипте" },
-  { name: "https://www.vantagemarkets.com/", condition: "если депал с фиата и он в профите, то можно вывести часть на крипту" },
-  { name: "https://yaitrading.pro", condition: "Можно вывести только то что депал в крипте" },
-  { name: "icmarkets.com", condition: "dep crypto" },
-  { name: "icmcapital", condition: "если бабки были заведены в виде крипты" },
-  { name: "infinox", condition: "Деп в крипте и кош вывода с ФИО клиента" },
-  { name: "iqoption", condition: "что бы был деп в крипте и был доступен вывод" },
-  { name: "jdrsecurities.com", condition: "вывод тем же способом что и деп" },
-  { name: "junomarkets.com", condition: "log pass \\ вывод в том что и деп" },
-  { name: "justmarket.com", condition: "выводить можно только тем способом в котором он пополнял и с которым у него контракт" },
-  { name: "kripto.btcturk.com", condition: "НАЛИЧИЕ ВТОРОГО УРОВНЯ ВЕРИФА" },
-  { name: "LiteFinance", condition: "вывод тем же способом что и деп" },
-  { name: "login-gm.atfx.com", condition: "вывод может осуществляться тем способом в котором был деп" },
-  { name: "markets4you", condition: "можно вывести только то что депал в крипте" },
-  { name: "metatrader", condition: "Это платформа на подобии MT4, тобиж поставщий терминалов, а не платформа для торговли" },
-  { name: "monaxa.com", condition: "50 на 50" },
-  { name: "monetamarkets.com", condition: "Деп в крипте" },
-  { name: "mykvb.com", condition: "вывод в том что и дэп" },
-  { name: "octabroker.com", condition: "тот же octafx, вывод есть, если депал в крипте" },
-  { name: "octaFx", condition: "вывод возможен, только если депал в крипте" },
-  { name: "olymptrade.com", condition: "деп с крипты/ профит" },
-  { name: "oneroyal.com", condition: "деп крипто" },
-  { name: "opofinance.com", condition: "" },
-  { name: "pepperstone", condition: "крипто деп + проверять какой там вывод,чтобы не было вывода на его карту RAYAN 3/3" },
-  { name: "Pocketoption", condition: "Только если депал с крипты" },
-  { name: "portal.fortuneprime.com", condition: "выводв крипту при условии депа с крипты" },
-  { name: "portal.tmgm.com", condition: "нужен деп в крипте" },
-  { name: "puprime.com", condition: "вывод только на банк, если депнул в крипте вывести сможешь только то что депнул или наторговал" },
-  { name: "quotex", condition: "деп в крипте" },
-  { name: "qxbroker.com", condition: "dep crypto" },
-  { name: "rf-trader", condition: "rebelsfunding - 80к челендж как и rf-trader" },
-  { name: "rich smart fx", condition: "если деп в крипте" },
-  { name: "richsmartfx.com", condition: "если деп в крипте" },
-  { name: "RoboForex", condition: "Что б был вывод на бинанс пэй" },
-  { name: "sbivc.co.jp", condition: "апрув после списания" },
-  { name: "secure.jdrsecurities.com", condition: "вывод только тем способом что и был деп" },
-  { name: "skrill.com", condition: "доступен вывод в крипту" },
-  { name: "startrader.com", condition: "ДЕП В КРИПТЕ + ТОТР ИНАЧЕ" },
-  { name: "stockscommodity.com", condition: "dep crypto" },
-  { name: "Tastytrade", condition: "включены крипто трансферы" },
-  { name: "tentrade.com", condition: "выводит тем методом, что и деп" },
-  { name: "thinkmarkets", condition: "withdrawal=crypto dep" },
-  { name: "thinktrader", condition: "withdrawal=crypto dep" },
-  { name: "tickmill.com", condition: "деп\\вывод в крипте" },
-  { name: "topfx.com", condition: "с условием можно вывести то что депнул с крипты" },
-  { name: "trade.bull-ex.com/", condition: "деп с крипты вывод от 3 дней" },
-  { name: "tradonamarkets.com", condition: "Деп в крипте" },
-  { name: "ultimamarkets.com", condition: "депы в крипте." },
-  { name: "valetax", condition: "Вывод в том в чем завод" },
-  { name: "valutrades.com", condition: "вывод онли на тот же путь с которого был деп!" },
-  { name: "vtmarkets", condition: "крипто деп + смотреть на какую сумму можно сделать трансфер на крипто валет" },
-  { name: "weltrade.com", condition: "условие деп в крипте/выводил фиат,иногда надо отписовку RAYAN 2/2" },
-  { name: "wemastertrade", condition: "крипто деп 5 дней летит транза" },
-  { name: "www.dbgmarketsglobal.com/", condition: "вывод только на банк, если депнул в крипте вывести сможешь только то что депнул или наторговал" },
-  { name: "www.mygtcfx.com", condition: "Деп в крипте Раньше был точно нет" },
-  { name: "XM.com", condition: "Степан сказал только деп с крипты" },
-  { name: "youhodler", condition: "Вывод как деп" },
-  { name: "Upbit.com", condition: "от 25к и Наличие других бирж" },
-  { name: "landprime", condition: "крипто деп" },
-  { name: "etoro", condition: "Колумбия, Новая Зеландия не депаются" },
-  { name: "Ig.com", condition: "крипто вывод дотсупен только на UK" },
-  { name: "Peska.co", condition: "Был хоть один вывод крипто" },
-  { name: "tagmarkets", condition: "Доступен трансфер с трейдинг акка" },
-  { name: "cxm.com", condition: "на выводе пишет, сколько доступно в крипту" },
-  { name: "XS", condition: "крипто деп - иногда фиат слетает" },
-  { name: "triv.co.id", condition: "можно пасс снести, слетает" },
-  { name: "superfin", condition: "деп крипта, долго вылетает" },
-  { name: "decodefx", condition: "крипто деп" },
-  { name: "hapi.trade", condition: "" },
-  { name: "Coinone", condition: "отсуствие какао толка, апрув после снятия" }
-];
-
-let exchangesNo = [
-  "212 trading", "5paisa", "abtcoin.top", "AdmiralsGroup", "ADSS", "aff24.com", "angel one", "antstaking", "apextoken", "app.pluss500.com", "athene p2p", "aurumplatform.com", "auxiliarytrades", "AvaTrade", "axia", "axion trade", "axiontrade", "azasend.com", "b-bevolutionbank.com", "banexcapital.com", "bdtcoin", "beer789.com", "belo.app", "benchmark.com", "bestonfx.com", "billionbucksfx", "billionbucksfx.com", "binarex24.com", "bitmartsio.com", "bitpay.com", "bitsgloballimited.com", "Bitup.run", "Bitwallet", "blackarrow.com", "blackwellglobal.com", "blueberry", "britishglobaltrade.com", "btmarkets.com", "buddyex", "bullionx-inv.com", "bullmarketbrokers", "bursanet.actinver.com", "bxemm.top", "capex.com", "capitagains.com", "capitalfxweb", "CashApp", "Catamarkets.cc", "Century Finance", "cfifinancial.com", "cgfintech.com", "cgtrade.com", "cmcmarket.com", "Coin-trone.com", "coincodex.com", "coindcx.com", "CoinExmo", "Coinflux", "coingecko.com", "coinmarketcap.com/", "coinsanp.com", "coinstat \\ коинстат", "Coinstrat", "Coinswitch", "cointracker.io", "coinvale", "Coinwetalk.com", "commonapp.org", "commot.com.kh", "coolwallet", "cortexbroker.com", "cp.adsy.com", "cqg.com", "crynet.top", "cryptex.to", "crypto wheel", "Cryptomania.com", "ctrader", "danxdex.com", "Darwinex", "dbginternational.com", "deal.ig.com", "decocrypt.com", "Delta Exchange", "dexspas.com", "didimax.com", "digiu.ai", "dime.co.th", "Directfn.com", "directfundedtrading", "dupoin", "E-globaltrade", "earningcorp.net", "eightcap.com", "electriccapital.com", "ella.fund", "equiti.com", "equityedge.co.uk", "errante.com", "ETHxChaince", "eur.cashflow.fund", "exchange.revolut.com", "exnori.com", "expolitlimited.com", "f1xtm1.com", "fidelity.com", "fidelitygaintrade.com", "finotive markets", "finsaix", "fixalpha.info", "fizmofxmarkets", "fmcpay.com", "forex.com", "forex4you", "ftmo.com", "FundedNext", "fundedtradermarkets.com", "fundingtraders", "FX Replay", "fxcl.com (fxclearing.com)", "fxcm.com", "fxify.com", "fxopulence.com", "fxpig.com", "fxtrading.com", "fyers", "gambleons.com", "gateway.hana.network", "gbm", "gcash", "gcrypto", "ginfi.com", "globalbusinesspays", "globedse.com", "globedse.net", "goatfundedtrader.com", "gofx.com", "goldenstakes.org", "goldledgertrades.com", "Gomarkets", "gotrade", "grokrhot3.com", "groww", "h5.bxemm.top", "hantecmarkets.com", "hellostake.com", "hibt", "http://tdycoin.com/", "https://beta.traderscasa.com", "https://bitlet.net/", "https://bitnerex.com/", "https://bitstake.su/", "https://goldfun24k.com", "https://hub.the5ers.com/", "https://lwex.com/pc/", "https://my.acifx.com/", "https://my.mex.ae", "https://pixonul.com/", "https://portal.tradeville.ro/", "https://tradevisionproeg.com", "https://www.activtrades.com/", "https://www.futunn.com/en", "https://www.tmgm.com/en", "https://www.tradeeuglobal.net", "huntec markets", "hw.online", "ig.com", "inefex.com", "Inertix.pro", "INSTAFOREX", "Interactive Brokers", "interix", "invertironline", "Inveslo.com", "isevenbroker.com", "itiger.com", "iux.com/en", "JDR security", "jervix", "jetvix", "jgyfcrypto.co", "jsglobalonline.com", "Kbank.com", "kcmtrade.com", "keepbit", "KGI supenor option", "kingstonfinancialtrading.com", "la-token", "ledgerlock.io", "liberator.co.th", "litefxhub.com", "lococas.com", "ltcminer.com", "LTSMiner", "mas-markets.com", "matsui.co.jp", "MaxRichGroup", "MBS.com", "megawealth", "mercadopago", "mercato brokers", "MexGlobal", "mlx5wolf", "Monetag.com", "MonetaMarketsLive.com", "moneymitra.com", "moomoo.com", "MQl5", "mubashertrade", "mubashertrade.com", "munirkhanani.com", "murrenfx", "murrentrade", "Murrentrade.com", "my.fisg.com", "my.lightfx.jp", "mywealth.phillip.com.sg", "nagamena.com", "ncminvest", "nerdcryptomarket.com", "neteller.com", "new88bi.com", "ninjatrader", "noblefxmarket", "nodepay", "nordfx", "nubank.com", "oanda.com", "one-trader.com", "OneFor", "Onfa.io", "optimus (dash.optimus.vip)", "optimusfutures.com", "oracapital", "orchardchain.net", "PakistanMercantileExchangeLimited.com", "payforex.net", "PAYPAL.COM", "pboga.com", "PCEX", "platform.instantfunding.io", "platform.quick-funded.io", "platform.tradewealthvipclub", "pmex.com.pk", "preforex.com", "prexcard.com", "primemaxtrade", "pro.upstox", "profitpro.com", "PrymeCoin", "PurpleTrading", "qrsfx.com", "quantyx.io", "realix.cx", "realix.io", "rhbtradesmart.com", "richbirds.pro", "riottip.com", "riscoin.net", "ROBINHOOD", "sagemaster.io", "sahabat-invest.com", "samtradefx.com", "schwab.com", "Seafirst-miners", "secure.tptrades.com", "settrade.com", "shoonya.com", "silegxtu.com", "Smart Charts", "smartcharts.net", "stockbit", "stockbit.com", "stripe", "superai", "superai.com", "swissquote.com", "tcinvest.tcbs.com.vn", "tenadex.com", "thinkorswim.com", "ticmill", "tigerbrokers.com.sg", "tockenpocket.pro", "topstepx", "toptrader", "ToroTrader", "tptrades.com", "tra", "trade.ezsqtech.com", "trade.gooeytrade.com", "trade.paviliontrades.org", "tradehall.co", "TradeMax Global Limited", "tradex.live", "tradexprofit.com", "trading.pi.financial", "tradingpro.com", "tradingview.com", "TreasureNFT", "TriveInvest", "trustnap.net", "tv.dhan.co", "tvmarkets.com", "tw.islfx.com", "tycoonegypt.com", "UBITEX", "upperciruit.in", "vcgmarkets.com", "vebson", "Vestrado", "vndirect.com", "vodycoin.com", "Wacatrade.com", "warrenbowie", "wavedex.io", "wazxdex", "wealthwayinc.com", "web.samco.in", "Webull", "welonax.com/", "wilbal.com", "WingsFin", "wisdomfinancial", "wise", "wnstrade.com", "Worldcoin", "www.appgbm.com/", "www.mstock.com/", "www.unitedco.ps", "xbtrader.com", "XOH Trade", "xopenhub.pro", "xtb.com", "xtrend.com", "xwel.io", "ydrr.com", "yepbit.com", "yobit.net", "Zebpay", "zenstox", "Zerodha", "ZFC.com", "zgaxw.com", "zilnex.com", "zoldax.com", "Вasexwin.com", "tangem"
-];
 // ==================== АДМИН-ПАНЕЛЬ (только для Fifflaren) ====================
 function setupAdminPanel() {
   const adminBtn = document.getElementById("adminTabBtn");
@@ -900,7 +737,6 @@ function refreshAdminPanel() {
   loadAdminUsers();
   loadAdminStats();
   loadAdminTeams();
-  loadAdminExchanges();
   loadAdminTasks();
   loadAdminTopsInputs();
   loadAdminDoddep();
@@ -962,69 +798,6 @@ window.deleteAdminTeam = async (name) => {
     loadHQRoster();
   } catch (e) {
     alert("Ошибка удаления команды");
-  }
-};
-
-// --- Управление справочником бирж ---
-const EX_SECTION_LABELS = { yes: '🟢 Да', condition: '🟡 Условие', no: '🔴 Нет' };
-
-async function loadAdminExchanges() {
-  const box = document.getElementById("adminExList");
-  if (!box) return;
-  try {
-    const res = await fetch(`${SERVER_API_URL}/api/exchanges`);
-    const data = await res.json();
-    const list = data.exchanges || [];
-    if (!list.length) {
-      box.innerHTML = '<p style="color:#777;">Справочник пуст.</p>';
-      return;
-    }
-    box.innerHTML = list.map(e => `
-      <div class="admin-event-item ${e.section === 'yes' ? '' : e.section === 'condition' ? 'ev-leave' : 'ev-bug'}">
-        <div class="ev-head">${EX_SECTION_LABELS[e.section] || e.section} — ${escapeHtml(e.name)}</div>
-        ${e.condition ? `<div>${escapeHtml(e.condition)}</div>` : ''}
-        <div class="ev-meta">
-          <button class="tag-del" onclick="deleteAdminExchange('${e.section}', '${escapeHtml(e.name)}')" title="Удалить">✕ удалить</button>
-        </div>
-      </div>`).join('');
-  } catch (e) {
-    box.innerHTML = '<p style="color:red;">Ошибка загрузки справочника</p>';
-  }
-}
-
-async function addAdminExchange() {
-  const section = document.getElementById("adminExSection")?.value || "yes";
-  const name = document.getElementById("adminExName")?.value.trim() || "";
-  const condition = document.getElementById("adminExCondition")?.value.trim() || "";
-
-  if (!name) { alert("Введи название биржи!"); return; }
-  if (section === 'condition' && !condition) { alert("Для раздела «С условием» напиши условие!"); return; }
-
-  try {
-    await fetch(`${SERVER_API_URL}/api/admin/exchanges`, {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ adminUsername: currentUser, section, name, condition })
-    });
-    document.getElementById("adminExName").value = "";
-    document.getElementById("adminExCondition").value = "";
-    loadAdminExchanges();
-    loadExchangesFromServer(); // обновить справочник у себя же
-  } catch (e) {
-    alert("Ошибка добавления");
-  }
-}
-
-window.deleteAdminExchange = async (section, name) => {
-  if (!confirm(`Удалить «${name}» из справочника?`)) return;
-  try {
-    await fetch(`${SERVER_API_URL}/api/admin/exchanges?section=${section}&name=${encodeURIComponent(name)}&admin=${encodeURIComponent(currentUser)}`, {
-      method: 'DELETE'
-    });
-    loadAdminExchanges();
-    loadExchangesFromServer();
-  } catch (e) {
-    alert("Ошибка удаления");
   }
 };
 
@@ -1205,10 +978,10 @@ function sendAdminNotification(forcedText, forcedTarget, isQuick) {
 
 // --- События по датам ---
 const EVENT_TYPE_META = {
-  log:      { icon: '📝', label: 'Лог',        cls: '' },
   bug:      { icon: '🐞', label: 'Баг/отпись', cls: 'ev-bug' },
   leave:    { icon: '🏖️', label: 'Отпросился', cls: 'ev-leave' },
-  call:     { icon: '📞', label: 'Колл',       cls: 'ev-call' },
+  mutual_lead: { icon: '🤝', label: 'Взаимный лид', cls: '' },
+  lead_request: { icon: '📨', label: 'Заявка по лиду', cls: '' },
   overtime: { icon: '⏰', label: 'Овертайм',   cls: 'ev-overtime' },
   shift:    { icon: '⏱️', label: 'Смена',      cls: 'ev-call' },
   question: { icon: '❓', label: 'Вопрос',     cls: 'ev-bug' },
@@ -1227,32 +1000,35 @@ async function loadAdminEvents() {
     const data = await fetchAdmin(`${SERVER_API_URL}/api/events?date=${date}`);
     if (!data.success) { box.innerHTML = "<p style='color:red;'>Ошибка загрузки</p>"; return; }
 
-    if (!data.events.length) {
+    const events = (data.events || []).filter(ev => ev.type !== 'call' && ev.type !== 'log');
+    if (!events.length) {
       box.innerHTML = "<p style='color:#777;'>За эту дату ничего нет</p>";
       return;
     }
 
     box.innerHTML = "";
-    data.events.forEach(ev => {
+    events.forEach(ev => {
       const meta = EVENT_TYPE_META[ev.type] || { icon: '•', label: ev.type, cls: '' };
       const item = document.createElement("div");
       item.className = `admin-event-item ${meta.cls}`;
 
       let details = "";
       const d = ev.data || {};
-      if (ev.type === 'log') {
-        details = [d.link, d.comment].filter(Boolean).map(escapeHtml).join(' | ') || '—';
+      if (ev.type === 'mutual_lead') {
+        details = `Номер: <b>${escapeHtml(d.number || '')}</b> · Сайт: ${escapeHtml(d.sourceWebsite || '')}${d.note ? ' · ' + escapeHtml(d.note) : ''}`;
+      } else if (ev.type === 'lead_request') {
+        const request = d.requestType === 'site' ? `Сайт: ${escapeHtml(d.siteName || '')} · ${escapeHtml(d.details || '')}` : `Номер: ${escapeHtml(d.number || '')}`;
+        const status = d.reviewStatus === 'done' ? 'Сделан' : d.reviewStatus === 'rejected' ? 'Отклонён' : 'В ожидании';
+        details = `${request} · <b>${status}</b>`;
       } else if (ev.type === 'bug') {
         details = `<b>${escapeHtml(d.bugType || '')}</b>: ${escapeHtml(d.desc || '')}`;
       } else if (ev.type === 'leave') {
         details = `${escapeHtml(d.reason || '')} (${escapeHtml(d.leaveDate || '')} ${escapeHtml(d.from || '')}–${escapeHtml(d.to || '')})`;
-      } else if (ev.type === 'call') {
-        details = [`<b>${escapeHtml(d.callType || '')}</b>`, escapeHtml(d.serviceName || ''), escapeHtml(d.callLink || ''), escapeHtml(d.callNote || '')].filter(Boolean).join(' | ');
       } else if (ev.type === 'overtime') {
         const h = Math.floor((ev.durationMin || 0) / 60), m = (ev.durationMin || 0) % 60;
         details = `${escapeHtml(d.from || '')}–${escapeHtml(d.to || '')} = <b>${h} ч. ${m > 0 ? m + ' мин.' : ''}</b>`;
       } else if (ev.type === 'shift') {
-        details = `начало ${escapeHtml(d.start || '')} → конец ${escapeHtml(d.end || '')} · длительность <b>${escapeHtml(d.duration || '')}</b> · логов: <b>${escapeHtml(String(d.logs ?? 0))}</b>`;
+        details = `начало ${escapeHtml(d.start || '')} → конец ${escapeHtml(d.end || '')} · длительность <b>${escapeHtml(d.duration || '')}</b> · взаимных лидов: <b>${escapeHtml(String(d.mutualLeads ?? 0))}</b>`;
       } else if (ev.type === 'notify') {
         details = `кому: ${escapeHtml(d.target || 'all')} | «${escapeHtml(d.text || '')}»`;
       } else if (ev.type === 'image') {
@@ -2044,12 +1820,6 @@ window.toggleUserBan = async (username, isBanned) => {
   });
   loadAdminUsers();
 };
-
-// ==================== СПРАВОЧНИК БИРЖ (РЕНДЕР И ПОИСК) ====================
-function renderExchangeLists() {
-  HubExchanges.set(exchangeEntries || [...exchangesYes.map(name=>({name,section:'yes'})),...exchangesCondition.map(r=>({...r,section:'condition'})),...exchangesNo.map(name=>({name,section:'no'}))]);
-}
-function handleExchangeSearch() { HubExchanges.render(); }
 
 // ==================== ЗАРПЛАТА (3.3.0) ====================
 // Вкладка «💰 ЗП»: сотрудник видит только свои расчёты.

@@ -35,7 +35,7 @@
   function start(options = {}) {
     stop();
     if (!document.body || document.hidden) return false;
-    const version = typeof options.version === 'string' && /^\d+\.\d+\.\d+(?:[-.][a-zA-Z0-9]+)*$/.test(options.version) ? options.version : '6.1.4';
+    const version = typeof options.version === 'string' && /^\d+\.\d+\.\d+(?:[-.][a-zA-Z0-9]+)*$/.test(options.version) ? options.version : '6.2.0';
     let entry;
     try {
       const reduced = global.matchMedia?.('(prefers-reduced-motion: reduce)').matches === true;
@@ -44,12 +44,12 @@
       node.className = reduced ? 'hub-release-reduced' : '';
       node.setAttribute('role', 'dialog');
       node.setAttribute('aria-modal', 'true');
-      node.setAttribute('aria-label', 'Support Hub — обновление ' + version);
+      node.setAttribute('aria-label', 'Leads Hub — обновление ' + version);
       node.innerHTML = `
         <div class="hub-release-grid" aria-hidden="true"></div>
         <div class="hub-release-ring hub-release-ring-one" aria-hidden="true"></div>
         <div class="hub-release-ring hub-release-ring-two" aria-hidden="true"></div>
-        <header class="hub-release-top"><span class="hub-release-wordmark"><i aria-hidden="true">S</i> SUPPORT HUB</span>
+        <header class="hub-release-top"><span class="hub-release-wordmark"><i aria-hidden="true">L</i> LEADS HUB</span>
           <button type="button" class="hub-release-skip">Пропустить <span aria-hidden="true">Esc</span></button></header>
         <div class="hub-release-center">
           <span class="hub-release-kicker">НОВАЯ ГЛАВА ТВОЕГО ПРОСТРАНСТВА</span>
@@ -61,16 +61,16 @@
           </svg>
           <div class="hub-release-caption">ОБНОВЛЕНИЕ</div>
           <h1 class="hub-release-version"></h1>
-          <p class="hub-release-tagline">Команда. Работа. Время для себя.</p>
+          <p class="hub-release-tagline">Взаимные лиды. Заявки. Площадки.</p>
           <div class="hub-release-features" aria-label="Что нового">
-            <span><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 16h18M5 16V9h10l4 7M8 9V5h5v4M7 20h.01M17 20h.01"/></svg>Мины и РПГ</span>
-            <span><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M2 12h20M12 2v20M5 5l14 14M19 5 5 19"/><circle cx="12" cy="12" r="7"/></svg>Ночной бой</span>
-            <span><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 20 20 4M12 4h8v8M4 12v8h8"/><path d="m15 15 5 5"/></svg>Мои ханты</span>
+            <span>🤝 Взаимные лиды</span>
+            <span>📨 Запросы номера и сайта</span>
+            <span>💞 Сайты знакомств</span>
           </div>
         </div>
         <footer class="hub-release-bottom"><span class="hub-release-edition"></span><span>СДЕЛАНО ДЛЯ КОМАНДЫ FIFFLAREN</span></footer>`;
       node.querySelector('.hub-release-version').textContent = version;
-      node.querySelector('.hub-release-edition').textContent = 'SUPPORT HUB / ' + version;
+      node.querySelector('.hub-release-edition').textContent = 'LEADS HUB / ' + version;
       const skip = node.querySelector('.hub-release-skip');
       entry = {node, reduced, previousFocus: document.activeElement, timer: null, removeTimer: null, finishing: false};
       entry.keydown = event => {

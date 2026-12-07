@@ -9,7 +9,6 @@ require('./login-vault').install({app,ipcMain,safeStorage:require('electron').sa
 require('./cinema-host-main').install({app,ipcMain,getWindow:()=>mainWindow});
 require('./radio-host-main').install({app,ipcMain,getWindow:()=>mainWindow});
 require('./cinema-links-main').install({ipcMain,shell,getWindow:()=>mainWindow});
-require('./brave-shortcuts-main').install({app, ipcMain, shell, getWindow: () => mainWindow});
 let notifyWindow = null;
 let tray = null;
 let pendingNotification = null; // уведомление, пришедшее до готовности окна
@@ -77,7 +76,7 @@ function createWindow() {
       if (!allowQuit && tray && !mainWindow.__hintShown) {
         mainWindow.__hintShown = true;
         tray.displayBalloon({
-          title: 'Support Hub',
+          title: 'Leads Hub',
           content: 'Приложение работает в фоне. Закрыть его может только админ/ТЛ через меню в трее.'
         });
         setTimeout(() => { if (mainWindow) mainWindow.__hintShown = false; }, 10000);
@@ -214,12 +213,12 @@ function createTray() {
   }
 
   tray = new Tray(icon);
-  tray.setToolTip('Support Hub');
+  tray.setToolTip('Leads Hub');
 
   const buildMenu = () => {
     const autoStart = app.getLoginItemSettings().openAtLogin;
     const items = [
-      { label: '🔓 Открыть Support Hub', click: () => { if (mainWindow) { mainWindow.show(); mainWindow.focus(); } } },
+      { label: '🔓 Открыть Leads Hub', click: () => { if (mainWindow) { mainWindow.show(); mainWindow.focus(); } } },
       {
         label: `🚀 Автозапуск с Windows: ${autoStart ? 'вкл' : 'выкл'}`,
         click: () => {
@@ -492,10 +491,10 @@ ipcMain.on('restart_to_update', () => {
   forceQuit = true; // обновление должно иметь возможность перезапустить приложение
   autoUpdater.quitAndInstall();
 });
-ipcMain.on('call-notification',(event,payload={})=>{
+ipcMain.on('lead-notification',(event,payload={})=>{
   if(!mainWindow||mainWindow.isDestroyed()||event.sender!==mainWindow.webContents)return;
   const cinema=payload.kind==='cinema',loan=payload.kind==='loan',username=String(payload.username||'').toLowerCase();
-  const title=String(payload.title||(cinema?'Афиша кинозала':'Колы команды')).slice(0,180),body=String(payload.text||'').slice(0,600);
+  const title=String(payload.title||(cinema?'Афиша кинозала':loan?'Заявка по трюфелям':'Новая заявка')).slice(0,180),body=String(payload.text||'').slice(0,600);
   const fallback=()=>{if(cinema&&!event.sender.isDestroyed())event.sender.send('cinema-notice-fallback',{title,text:body,username});};
   try{
     if(cinema&&!Notification.isSupported())return fallback();
@@ -503,7 +502,7 @@ ipcMain.on('call-notification',(event,payload={})=>{
     notice.once('click',()=>{
       if(!mainWindow||mainWindow.isDestroyed())return;
       if(mainWindow.isMinimized())mainWindow.restore();mainWindow.show();mainWindow.focus();
-      mainWindow.webContents.send(cinema?'open-cinema':loan?'open-loans':'open-calls',cinema?username:loan?String(payload.loanId||'').slice(0,24):String(payload.date||''));
+      mainWindow.webContents.send(cinema?'open-cinema':loan?'open-loans':'open-lead-requests',cinema?username:loan?String(payload.loanId||'').slice(0,24):'');
     });
     if(cinema)notice.once('failed',fallback);notice.show();
   }catch{fallback();}
@@ -524,12 +523,12 @@ const assistanceService=require('./assistance-native').install({ipcMain,BrowserW
 require('./browser-cookies').install({ipcMain,dialog,getWindow:()=>mainWindow});
 ipcMain.handle('offer-support-hub-removal', async(event)=>{
   if(event.sender!==mainWindow?.webContents||event.senderFrame!==mainWindow.webContents.mainFrame)return;
-  const {response}=await dialog.showMessageBox(mainWindow,{type:'question',title:'Доступ к Support Hub закрыт',message:'Fifflaren отключил твой аккаунт. Удалить Support Hub с этого компьютера?',buttons:['Оставить приложение','Удалить Support Hub'],defaultId:0,cancelId:0,noLink:true});
+  const {response}=await dialog.showMessageBox(mainWindow,{type:'question',title:'Доступ к Leads Hub закрыт',message:'Fifflaren отключил твой аккаунт. Удалить Leads Hub с этого компьютера?',buttons:['Оставить приложение','Удалить Leads Hub'],defaultId:0,cancelId:0,noLink:true});
   if(response!==1)return;
-  const exe=path.join(path.dirname(app.getPath('exe')),'Uninstall Support Hub.exe');
-  if(!app.isPackaged||process.platform!=='win32'||!fs.existsSync(exe)){dialog.showErrorBox('Support Hub','Открой «Установленные приложения» Windows для удаления Support Hub.');return;}
+  const exe=path.join(path.dirname(app.getPath('exe')),'Uninstall Leads Hub.exe');
+  if(!app.isPackaged||process.platform!=='win32'||!fs.existsSync(exe)){dialog.showErrorBox('Leads Hub','Открой «Установленные приложения» Windows для удаления Leads Hub.');return;}
   const error=await shell.openPath(exe);
-  if(error){dialog.showErrorBox('Support Hub',error);return;}
+  if(error){dialog.showErrorBox('Leads Hub',error);return;}
   forceQuit=true;app.quit();
 });
 
@@ -560,7 +559,6 @@ app.whenReady().then(() => {
   createNotifyWindow();
   createImageWindow();
   createTray();
-  setInterval(()=>{if(mainWindow&&!mainWindow.isDestroyed())mainWindow.webContents.send('calls-tick');},10000).unref();
 
   // Разрешаем микрофон (голосовые в ЛС) и медиа; pointerLock — для прицела в КС 1.6
   session.defaultSession.setPermissionRequestHandler((wc, permission, cb) => {
@@ -606,7 +604,7 @@ autoUpdater.on('update-downloaded', () => {
   dialog.showMessageBox({
     type: 'info',
     title: 'Обновление готово',
-    message: 'Скачана новая версия Support Hub. Перезапустить приложение сейчас для обновления?',
+    message: 'Скачана новая версия Leads Hub. Перезапустить приложение сейчас для обновления?',
     buttons: ['Да', 'Позже'],
     noLink: true
   }).then((result) => {

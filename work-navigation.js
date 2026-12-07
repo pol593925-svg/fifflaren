@@ -1,7 +1,7 @@
 /* One workspace entry, with existing work screens kept as its subsections. */
 (function () {
   'use strict';
-  const builtins = [['shift', 'Сегодня'], ['hq', 'Штаб'], ['mycalls', 'Коллы команды'], ['leave', 'Отпроситься'], ['notes', 'Заметки'], ['tasks', 'Задачи'], ['crypto', 'Крипто'], ['exchanges', 'Биржи']];
+  const builtins = [['shift', 'Сегодня'], ['hq', 'Штаб'], ['leadsqueue', 'Заявки'], ['leave', 'Отпроситься'], ['notes', 'Заметки'], ['tasks', 'Задачи'], ['crypto', 'Крипто'], ['dating', 'Сайты знакомств']];
   const entries = new Map();
   const custom = new Map();
   let ready = false, source, navigation, buttons, workGroup;
@@ -116,7 +116,6 @@
       if (id !== 'shift') original.classList.add('desk-work-alias');
       addButton({id, label, original});
     }
-    source.querySelector('[data-tab="cols"]')?.classList.add('desk-work-alias');
     source.addEventListener('click', event => {
       const id = event.target.closest('[data-tab]')?.dataset.tab;
       if (id && !custom.has(id)) hideCustom();

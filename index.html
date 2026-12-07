@@ -2,7 +2,7 @@
 <html lang="ru">
 <head>
   <meta charset="UTF-8">
-  <title>Support Hub</title>
+  <title>Leads Hub</title>
   <link rel="stylesheet" href="style.css">
   <link rel="stylesheet" href="cs16-graphics.css"><link rel="stylesheet" href="cs16-loading.css"><link rel="stylesheet" href="royale.css">
   <link rel="stylesheet" href="voxel-game.css">
@@ -12,12 +12,13 @@
   <link rel="stylesheet" href="team-office.css">
   <link rel="stylesheet" href="hub-features.css">
   <link rel="stylesheet" href="terra.css"><link rel="stylesheet" href="cs16-menu.css"><link rel="stylesheet" href="login.css"><link rel="stylesheet" href="personal-desk.css"><link rel="stylesheet" href="hunts.css"><link rel="stylesheet" href="work-navigation.css"><link rel="stylesheet" href="truffle-loans.css">
+  <link rel="stylesheet" href="leads-hub.css">
 </head>
 <body class="graphite">
 
   <!-- ЭКРАН АВТОРИЗАЦИИ И РЕГИСТРАЦИИ -->
-  <div id="authScreen" class="auth-screen" aria-label="Вход в Support Hub">
-    <div class="login-brand"><span class="login-monogram" aria-hidden="true">S</span><span>Support Hub</span></div>
+  <div id="authScreen" class="auth-screen" aria-label="Вход в Leads Hub">
+    <div class="login-brand"><span class="login-monogram" aria-hidden="true">L</span><span>Leads Hub</span></div>
     <div class="login-edition">Твоё рабочее пространство</div>
     <main class="login-shell">
       <section class="login-art" aria-label="Уютное рабочее пространство">
@@ -25,7 +26,7 @@
       </section>
       <section class="login-panel" aria-labelledby="authTitle">
         <div class="login-eyebrow">РАБОЧЕЕ ПРОСТРАНСТВО</div>
-        <div id="authAvatar" class="login-avatar" aria-hidden="true">S</div>
+        <div id="authAvatar" class="login-avatar" aria-hidden="true">L</div>
         <h1 id="authTitle">С возвращением</h1>
         <p id="authSubtitle">Войди в своё пространство команды.</p>
         <form id="authForm" novalidate>
@@ -39,7 +40,7 @@
           <p id="authErrorMsg" role="status" aria-live="polite"></p>
           <div class="login-links"><button type="button" class="login-link" id="authOtherAccount" hidden>Другой аккаунт</button><button type="button" class="login-link" id="authUsePassword" hidden>Войти с паролем</button><button type="button" class="login-link" id="authSwitchMode">Создать аккаунт</button></div>
         </form>
-        <div class="login-bottom"><span id="authVersion">Support Hub</span></div>
+        <div class="login-bottom"><span id="authVersion">Leads Hub</span></div>
       </section>
     </main>
   </div>
@@ -55,14 +56,13 @@
   <div class="tabs">
     <button class="tab-btn" data-tab="hq">🛡️ Штаб</button>
     <button class="tab-btn active" data-tab="shift">⏱️ Смена</button>
-    <button class="tab-btn" data-tab="cols">📞 Колы</button>
     <button class="tab-btn" data-tab="leave">📝 Отпроситься</button>
     <button class="tab-btn" data-tab="crypto">🔍 Крипто</button>
     <button class="tab-btn" data-tab="notes">📓 Заметки</button>
-    <button class="tab-btn" data-tab="exchanges">🏛️ Биржи</button>
+    <button class="tab-btn" data-tab="dating">💞 Сайты знакомств</button>
     <button class="tab-btn" data-tab="tasks">✅ Задачи</button>
     <button class="tab-btn" data-tab="feed">🖼️ Лента</button>
-    <button class="tab-btn" data-tab="mycalls" id="callsTabBtn" style="display:none;">📋 Колы команды</button>
+    <button class="tab-btn" data-tab="leadsqueue" id="leadQueueTabBtn" hidden>📥 Заявки</button>
     <button class="tab-btn" data-tab="chat">💬 Чат</button>
     <button class="tab-btn" data-tab="pm" id="pmTabBtn">✉️ ЛС <span id="pmUnreadBadge" style="display:none; background:#dc3545; border-radius:8px; padding:0 5px; font-size:9px;">0</span></button>
     <button class="tab-btn" data-tab="swipe">🎲 Дайсерчвинчик</button>
@@ -96,7 +96,7 @@
       <h3>Живой офис команды</h3>
       <div class="office-columns">
         <section><h4>Доска решений</h4>
-          <input id="officeFind" type="search" aria-label="Найти решение" maxlength="120" placeholder="Найти биржу или ситуацию">
+          <input id="officeFind" type="search" aria-label="Найти решение" maxlength="120" placeholder="Найти сайт или ситуацию">
           <div id="officeDecisions"></div>
         </section>
         <section><h4>Сбор на матч</h4>
@@ -121,15 +121,6 @@
       </section>
       <small id="officeStatus" role="status"></small>
     </section>
-    <details id="braveInstall" class="card">
-      <summary>Brave · Коллы и справочник бирж</summary>
-      <p>Нажми значок Support Hub на панели Brave и выбери «Биржи», чтобы открыть справочник в приложении.</p>
-      <p>На рабочей странице рядом с AI chat появится меню коллов Support Hub. Если AI chat недоступен, ищи кнопку возле View activity.</p>
-      <p>Открой <code>brave://extensions</code>, включи «Режим разработчика», нажми «Загрузить распакованное» и выбери папку расширения.</p>
-      <button id="braveInstallFolder" type="button">Открыть папку расширения</button>
-      <button id="braveInstallLater" type="button">Позже</button>
-      <small id="braveInstallStatus" role="status"></small>
-    </details>
     <div class="card card-hq-box">
         <h3>Штаб команды</h3>
         <p style="font-size:11px; color:#888; margin-top:2px;">Команды и состав подтягиваются с сервера автоматически. Зелёная точка — онлайн.</p>
@@ -149,16 +140,23 @@
       <button id="stopBtn" class="submit-btn red" style="display:none;">⏹️ Завершить смену</button>
     </div>
     <div class="card" id="counterBox" style="opacity: 0.5; pointer-events: none;">
-      <h3>Счетчик логов</h3>
+      <h3>Взаимные лиды за смену</h3>
       <div id="countDisplay" class="counter">0</div>
-      <input type="text" id="logLinkInput" placeholder="Ссылка на лог...">
-      <input type="text" id="logCommentInput" placeholder="Характеристика по логу...">
-      <button id="addOneBtn" class="submit-btn blue">➕ +1 Лог (в таблицу)</button>
-      <div style="display:flex; gap:5px; margin-top:5px;">
-        <button id="addFiveBtn" class="submit-btn gray">+5</button>
-        <button id="subOneBtn" class="submit-btn gray">-1</button>
-      </div>
+      <input type="text" id="leadNumberInput" placeholder="Номер взаимного лида" maxlength="200">
+      <input type="text" id="leadSourceInput" placeholder="Сайт, откуда привёл лида" maxlength="200">
+      <textarea id="leadNoteInput" rows="2" placeholder="Имя или комментарий (необязательно)" maxlength="1000"></textarea>
+      <button id="addOneBtn" class="submit-btn blue">➕ Добавить взаимный лид</button>
+      <p id="leadStatus" class="msg" role="status"></p>
     </div>
+    <section id="myLeadRequests" class="card lead-feed-card">
+      <div class="lead-feed-heading"><h3>Мои заявки</h3><button id="myLeadRequestsRefresh" class="template-btn" type="button">Обновить</button></div>
+      <p id="myLeadRequestsStatus" role="status"></p><div id="myLeadRequestsList"></div>
+      <button id="myLeadRequestsMore" class="template-btn" type="button" hidden>Показать ещё</button>
+    </section>
+    <section id="teamLeadFeed" class="card lead-feed-card">
+      <div class="lead-feed-heading"><h3>Взаимные лиды команды</h3><button id="teamLeadRefresh" class="template-btn" type="button">Обновить</button></div>
+      <div id="teamLeadList" aria-live="polite"></div>
+    </section>
     <!-- Блок: Овертаймы -->
     <div class="card">
       <h3>⏰ Овертаймы</h3>
@@ -173,26 +171,6 @@
       <button id="resetShiftBtn" class="submit-btn yellow">🔄 Новая смена (Сброс)</button>
       <button id="copyBtn" class="submit-btn gray" style="display:none; margin-top:5px;">📋 Скопировать отчёт</button>
       <div id="reportBox" class="report-box" style="display:none;"></div>
-    </div>
-  </div>
-
-  <!-- 3. ВКЛАДКА: Колы -->
-  <div id="tab-cols" class="content" style="display: none;">
-    <div class="card">
-      <h3>📞 Отправка колла</h3>
-      <label>Тип колла:</label>
-      <select id="callTypeSelect">
-        <option value="Колл на биржу">Колл на биржу</option>
-        <option value="Колл на почту">Колл на почту</option>
-      </select>
-      <label>Название (Биржа или Почта):</label>
-      <input type="text" id="callServiceName" placeholder="Например: Binance или Gmail...">
-      <label>Ссылка:</label>
-      <input type="text" id="callLinkInput" placeholder="https://...">
-      <label>Заметка:</label>
-      <textarea id="callNoteInput" rows="2" placeholder="Комментарий или заметка..."></textarea>
-      <button id="sendCallBtn" class="submit-btn green">Отправить колл в таблицу</button>
-      <p id="callStatus" class="msg"></p>
     </div>
   </div>
 
@@ -252,16 +230,13 @@
     </div>
   </div>
 
-  <!-- 7. ВКЛАДКА: Биржи -->
-  <div id="tab-mycalls" class="content" style="display:none;">
-    <div class="card calls-overview"><div><div class="hub-eyebrow">КОМАНДА · ЗАЯВКИ</div><h3>Коллы команды</h3><p>Общая очередь коллов и заявок по сети · доступ по назначению Fifflaren</p></div><div class="calls-total"><b id="callsCount">0</b><span>коллов за день</span></div></div>
-    <div class="card"><div class="calls-toolbar"><label for="callsDate">Дата отчёта</label><input id="callsDate" type="date"><button id="callsRefresh" class="template-btn">Обновить</button><button id="callsCopy" class="template-btn">Скопировать список</button></div><p id="callsStatus" role="status"></p><div id="callsList"></div></div>
+  <div id="tab-leadsqueue" class="content" style="display:none;">
+    <section class="card lead-queue-overview"><div><div class="hub-eyebrow">LEADS HUB · ЗАЯВКИ</div><h3>Очередь заявок</h3><p>Только Fifflaren видит все заявки и принимает решение.</p></div><div class="lead-queue-total"><b id="leadQueuePendingCount">0</b><span>ожидают</span></div></section>
+    <section class="card"><div class="lead-feed-heading"><h3>Все заявки</h3><button id="leadQueueRefresh" class="template-btn" type="button">Обновить</button></div><p id="leadQueueStatus" role="status"></p><div id="leadRequestsQueue"></div><button id="leadQueueMore" class="template-btn" type="button" hidden>Показать ещё</button></section>
   </div>
-  <div id="tab-exchanges" class="content" style="display:none;">
-    <div class="card exchange-hero"><div class="hub-eyebrow">РАБОЧИЙ СПРАВОЧНИК</div><h3>Найди нужную площадку</h3><p>Название или ссылка — все совпадения, статусы и условия в одном месте.</p>
-      <div class="exchange-search-row"><input id="exchangeSearchInput" type="search" placeholder="Название или ссылка, например binance.com" aria-label="Поиск площадки"><button id="exchangeClear" class="template-btn">Сбросить</button></div>
-      <div class="exchange-filters"><button data-exchange-filter="all" class="active">Все</button><button data-exchange-filter="yes">Можно</button><button data-exchange-filter="condition">С условиями</button><button data-exchange-filter="no">Нельзя</button><span id="exchangeResultsCount" role="status"></span></div>
-    </div><div id="exchangeGrid" class="exchange-grid"></div><button id="exchangeMore" class="template-btn">Показать ещё</button>
+  <div id="tab-dating" class="content" style="display:none;">
+    <section class="card dating-sites-hero"><div class="hub-eyebrow">СПРАВОЧНИК</div><h3>Сайты знакомств</h3><p>Список площадок команды</p><input id="datingSiteSearch" type="search" placeholder="Найти сайт..." aria-label="Поиск сайта знакомств"><span id="datingSiteCount" role="status"></span></section>
+    <div id="datingSiteList" class="dating-site-grid"></div>
   </div>
 
   <!-- ВКЛАДКА: Живой чат -->
@@ -328,7 +303,7 @@
       <h3>👑 Панель управления администратора</h3>
       <button type="button" id="adminOpenOfficeDevices" class="template-btn">Открыть технику своей команды</button>
 
-      <section class="admin-section" id="ownerAccess" hidden><h4>Доступ сотрудников</h4><p>Отключённый сотрудник получит предложение удалить Support Hub со своего ПК.</p>
+      <section class="admin-section" id="ownerAccess" hidden><h4>Доступ сотрудников</h4><p>Отключённый сотрудник получит предложение удалить Leads Hub со своего ПК.</p>
         <select id="offboardUser" aria-label="Сотрудник"><option value="">Выбрать сотрудника</option></select> <button id="offboardBtn" class="template-btn">Отключить аккаунт</button><hr><h4>Очистка cookies рабочего сайта</h4><p>Выбери браузер и укажи сайт. Сотруднику придёт запрос с кнопками «Да» и «Нет».</p>
         <select id="cookieBrowser" aria-label="Браузер"><option value="chrome">Chrome</option><option value="brave">Brave</option><option value="edge">Edge</option><option value="firefox">Firefox</option></select>
         <input type="text" id="cookieSite" placeholder="example.com" aria-label="Домен рабочего сайта">
@@ -493,22 +468,6 @@
           <button id="adminTeamAddBtn" class="template-btn" style="background:#198754; font-weight:bold;">➕ Добавить</button>
         </div>
         <div id="adminTeamsList" class="admin-tags-box"><p style="color:#777;">Загрузка...</p></div>
-      </div>
-
-      <!-- Управление справочником бирж -->
-      <div class="admin-section">
-        <h4>🏛️ Справочник бирж (добавление в разделы)</h4>
-        <div class="row-group">
-          <select id="adminExSection" style="flex:1;">
-            <option value="yes">🟢 Точно да</option>
-            <option value="condition">🟡 С условием</option>
-            <option value="no">🔴 Точно нет</option>
-          </select>
-          <input type="text" id="adminExName" placeholder="Название биржи..." style="flex:2;">
-          <button id="adminExAddBtn" class="template-btn" style="background:#198754; font-weight:bold;">➕ Добавить</button>
-        </div>
-        <textarea id="adminExCondition" rows="2" placeholder="Условие (только для раздела «С условием»)..."></textarea>
-        <div id="adminExList" class="admin-events-box" style="max-height:250px; margin-top:10px;"><p style="color:#777;">Загрузка...</p></div>
       </div>
 
       <!-- Чек-лист дня -->
@@ -1037,8 +996,7 @@
   <script src="cs16-conquest-ui.js"></script>
   <script src="cs16-loading.js"></script><script src="cs16-menu.js"></script><script src="cs16-real-vehicles.js"></script><script src="cs16.js"></script>
   </template>
-  <script src="cookie-dialog.js"></script><script src="team-access.js"></script><script src="media-volume.js"></script><script src="cinema-voice.js"></script><script src="cinema-snacks.js"></script><script src="cinema.js"></script><script src="release-history.js"></script><script src="patches.js"></script><script src="radio-qr.js"></script><script src="youtube-shared.js"></script><script src="radio-youtube.js"></script><script src="radio.js"></script><script src="work-tools.js"></script><script src="hunts.js"></script><script src="calls-inbox.js"></script>
-  <script src="exchange-catalog.js"></script>
+  <script src="cookie-dialog.js"></script><script src="team-access.js"></script><script src="media-volume.js"></script><script src="cinema-voice.js"></script><script src="cinema-snacks.js"></script><script src="cinema.js"></script><script src="release-history.js"></script><script src="patches.js"></script><script src="radio-qr.js"></script><script src="youtube-shared.js"></script><script src="radio-youtube.js"></script><script src="radio.js"></script><script src="hunts.js"></script><script src="lead-hub.js"></script><script src="dating-sites.js"></script>
   <template id="game-scripts-voxel"><script src="voxel-bedrock-data.js"></script><script src="voxel-bedrock.js"></script><script src="voxel-core.js"></script>
   <script src="voxel-life.js"></script><script src="voxel-florist.js"></script><script src="voxel-anime.js"></script>
 <script src="voxel-game.js"></script></template>
@@ -1060,9 +1018,8 @@
   </dialog>
   <script src="team-office.js"></script>
   <script src="hub-experience.js"></script>
-  <script src="brave-shortcuts.js"></script>
 <script src="terra.js"></script>
-<script src="personal-desk.js"></script><script src="network-requests.js"></script>
+<script src="personal-desk.js"></script><script src="lead-requests.js"></script>
 <script src="work-navigation.js"></script><script src="truffle-loans.js"></script>
 <link rel="stylesheet" href="admin-desk.css"><script src="admin-desk.js"></script>
 <link rel="stylesheet" href="leisure.css"><script src="leisure.js"></script>

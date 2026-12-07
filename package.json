@@ -1,7 +1,7 @@
 {
   "name": "support-hub-desktop",
-  "version": "6.1.4",
-  "description": "Support Hub Tool",
+  "version": "6.2.0",
+  "description": "Leads Hub",
   "main": "main.js",
   "scripts": {
     "start": "electron .",
@@ -12,26 +12,7 @@
   },
   "build": {
     "appId": "com.supporthub.app",
-    "protocols": [
-      {
-        "name": "Support Hub",
-        "schemes": [
-          "supporthub"
-        ]
-      }
-    ],
-    "extraResources": [
-      {
-        "from": "brave-extension",
-        "to": "brave-extension",
-        "filter": [
-          "manifest.json",
-          "content.js",
-          "popup.html"
-        ]
-      }
-    ],
-    "productName": "Support Hub",
+    "productName": "Leads Hub",
     "directories": {
       "output": "dist"
     },
@@ -43,7 +24,7 @@
       "owner": "pol593925-svg",
       "repo": "fifflaren"
     },
-    "artifactName": "Support-Hub-Setup-${version}.${ext}",
+    "artifactName": "Leads-Hub-Setup-${version}.${ext}",
     "files": [
       "**/*",
       "!tools/**",
@@ -51,6 +32,11 @@
       "!dist-*/**",
       "!release-output*/**",
       "!brave-extension/**",
+      "!brave-shortcuts.js",
+      "!brave-shortcuts-main.js",
+      "!calls-inbox.js",
+      "!exchange-catalog.js",
+      "!network-requests.js",
       "!models/csgo/textures/**",
       "!graphics-qa/**",
       "!qa/**",

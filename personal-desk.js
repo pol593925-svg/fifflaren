@@ -40,24 +40,8 @@ document.addEventListener('DOMContentLoaded', () => {
     if ($('stopBtn')) $('stopBtn').textContent = 'Завершить смену';
     const caption = shiftCard.querySelector('.terra-shift-note');
     if (caption) caption.textContent = 'Твоя смена, задачи и обращения — в одном месте.';
-    const call = shiftCard.querySelector('.orbit-call');
-    if (call) {
-      const row = node('div', 'desk-call-actions');
-      call.before(row);
-      row.append(call);
-      const request = $('networkRequestButton');
-      if (request) row.append(request);
-    }
-    const addFive = shiftCard.querySelector('.orbit-addFiveBtn');
     const addOne = shiftCard.querySelector('.orbit-addOneBtn');
-    if (addOne && addFive) {
-      const row = node('div', 'desk-count-actions');
-      addOne.before(row);
-      row.append(addOne, addFive);
-      const label = addFive.querySelector('span');
-      if (label) label.textContent = '+5';
-      addFive.title = 'Увеличить счётчик на пять';
-    }
+    if (addOne) addOne.title = 'Добавить взаимный лид';
   }
 
   const overtime = $('sendOvertimeBtn')?.closest('.card');
@@ -104,7 +88,7 @@ document.addEventListener('DOMContentLoaded', () => {
   close.setAttribute('aria-label', 'Закрыть настройки стола');
   header.append(title, close);
   settings.append(header, node('p', '', 'Выбери карточки, которые будут видны в «Смене». Остальные разделы останутся в меню.'));
-  const options = [['calls', 'Мои коллы', 'Заявки и результаты рассмотрения'], ['feed', 'Лента команды', 'Последние события в команде'], ['checklist', 'Чек-лист дня', 'Твои отметки в задачах команды']];
+  const options = [['feed', 'Лента команды', 'Последние события в команде'], ['checklist', 'Чек-лист дня', 'Твои отметки в задачах команды']];
   const switches = new Map();
   const key = () => 'hub-personal-desk:' + (localStorage.getItem('global_worker_nick') || $('userNick')?.value || 'local').toLowerCase();
   function apply(save) {

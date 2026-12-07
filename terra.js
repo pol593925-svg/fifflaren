@@ -33,7 +33,7 @@ document.addEventListener('DOMContentLoaded', () => {
   });
   const dock=build('nav','terra-dock');dock.setAttribute('aria-label','Быстрые разделы');body.append(dock);
   const leisureGames=['cs16','voxel','casino'];
-  const dockItems=[['shift','Смена'],['exchanges','Биржи'],['tasks','Задачи'],['chat','Общение'],['leisure','Досуг'],['cinema','Кинозал'],['all','Разделы']];
+  const dockItems=[['shift','Смена'],['dating','Знакомства'],['tasks','Задачи'],['chat','Общение'],['leisure','Досуг'],['cinema','Кинозал'],['all','Разделы']];
   for(const [id,title] of dockItems){
     const b=build('button','',null);b.type='button';b.dataset.terraTab=id;b.append(icon(id==='cinema'?'feed':id==='all'?'hq':id),build('span','',title));
     b.setAttribute('aria-label',title);
@@ -62,13 +62,13 @@ document.addEventListener('DOMContentLoaded', () => {
     card.classList.add('terra-shift-card');card.querySelector('h3').textContent='Моя смена';
     const core=ring.querySelector('.shift-orbit-core');
     const actions=build('div','terra-shift-actions'),secondary=build('div','terra-shift-secondary');
-    for(const [cls,title,where]of [['orbit-addOneBtn','Добавить лог · +1',actions],['orbit-call','Новый колл',actions],['orbit-addFiveBtn','+5 логов',secondary],['orbit-copyBtn','Скопировать отчёт',secondary]]){
+    for(const [cls,title,where]of [['orbit-addOneBtn','Добавить взаимный лид',actions],['orbit-copyBtn','Скопировать отчёт',secondary]]){
       const b=ring.querySelector('.'+cls);if(!b)continue;b.replaceChildren(build('span','',title));b.classList.add('terra-action');where.append(b);
     }
     ring.append(actions,secondary);
     const tools=build('section','terra-work-tools');tools.append(build('h4','','Рабочие инструменты'));
     const grid=build('div','terra-tool-grid');tools.append(grid);
-    const ids=['hq','notes','leave','crypto','mycalls'];
+    const ids=['hq','notes','leave','crypto','leadsqueue','dating'];
     for(const id of ids){
       const original=getButton(id);if(!original)continue;
       const b=build('button');b.type='button';b.dataset.terraTool=id;b.append(icon(id),build('span','',original.title));b.onclick=()=>{if(allowed(original))original.click();};grid.append(b);
@@ -78,7 +78,7 @@ document.addEventListener('DOMContentLoaded', () => {
     new MutationObserver(syncTools).observe(nav,{subtree:true,attributes:true,attributeFilter:['style','hidden','disabled']});syncTools();
     const extras=[...shift.children].filter(n=>n.classList.contains('card')&&n!==card&&!n.id);
     for(const extra of extras)extra.classList.add('terra-shift-extra');
-    const legend=build('p','terra-shift-note','Результаты сохраняются в смене. Логи и коллы — рядом с командой.');card.append(legend);
+    const legend=build('p','terra-shift-note','Фиксируй взаимные лиды и заявки прямо во время смены.');card.append(legend);
     core.querySelector('small').textContent='ВРЕМЯ В СМЕНЕ';
   }
   // Defer expensive hidden decoration and respect the user's reduced-motion setting.

@@ -2,7 +2,7 @@
 
 (() => {
   const $ = id => document.getElementById(id);
-  const labels = { pending: 'Новые', done: 'Сделаны', rejected: 'Отклонены' };
+  const labels = { pending: 'Новые', in_progress: 'В работе', done: 'Сделаны', rejected: 'Отклонены' };
   let session = null, personal = [], queue = [], mutual = [], owner = false, queuePage = 0;
   let personalPage = 0, queueMore = false, personalMore = false;
   const authors = new Map();
@@ -62,7 +62,8 @@
   }
   function renderRequest(row, review = false) {
     const article = node('article', undefined, 'lead-request-entry lead-kanban-card');
-    article.draggable = review && row.status === 'pending'; article.dataset.requestId = row.id;
+    const activeRequest = ['pending', 'in_progress'].includes(row.status || 'pending');
+    article.draggable = review && activeRequest; article.dataset.requestId = row.id;
     const title = row.requestType === 'site' ? 'Запрос сайта' : 'Запрос номера';
     const status = labels[row.status] || labels.pending;
     article.append(authorLine(row));
@@ -73,16 +74,19 @@
       article.append(node('p', row.siteName, 'lead-request-value'));
       article.append(node('p', row.details, 'lead-request-details'));
     } else article.append(node('p', row.number, 'lead-request-value'));
-    if (review && row.status === 'pending') {
+    if (review && activeRequest) {
       const actions = node('div', undefined, 'lead-review-actions');
-      const done = node('button', 'Сделан', 'submit-btn green'), rejected = node('button', 'Отклонён', 'submit-btn red');
+      const buttons = [];
+      if (row.status !== 'in_progress') buttons.push([node('button', 'В работу', 'lead-action-progress'), 'in_progress']);
+      buttons.push([node('button', 'Сделан', 'submit-btn green'), 'done'], [node('button', 'Отклонён', 'submit-btn red'), 'rejected']);
       const message = node('small', undefined, 'lead-review-message');
-      for (const [button, next] of [[done, 'done'], [rejected, 'rejected']]) {
+      for (const [button, next] of buttons) {
         button.type = 'button';
         button.onclick = async () => {
           if (button.disabled) return;
-          done.disabled = rejected.disabled = true; message.textContent = 'Сохраняем решение…';
-          reviewRequest(row, next, message, [done, rejected]).catch(() => {});
+          for (const [action] of buttons) action.disabled = true;
+          message.textContent = 'Сохраняем статус…';
+          reviewRequest(row, next, message, buttons.map(([action]) => action)).catch(() => {});
         };
         actions.append(button);
       }
@@ -104,11 +108,12 @@
     list.replaceChildren();
     const states = [
       { id: 'pending', title: 'Новые' },
+      { id: 'in_progress', title: 'В работе' },
       { id: 'done', title: 'Сделаны' },
       { id: 'rejected', title: 'Отклонены' }
     ];
     for (const state of states) {
-      const column = node('section', undefined, 'lead-kanban-column');
+      const column = node('section', undefined, 'lead-kanban-column lead-kanban-column-' + state.id);
       const cards = rows.filter(row => (row.status || 'pending') === state.id);
       const heading = node('div', undefined, 'lead-kanban-head');
       heading.append(node('span', state.title), node('span', String(cards.length), 'lead-kanban-count'));
@@ -128,16 +133,18 @@
         column.addEventListener('drop', event => {
           event.preventDefault(); column.classList.remove('is-drop-target');
           const row = queue.find(item => item.id === event.dataTransfer.getData('text/plain'));
-          if (!row || row.status !== 'pending') return;
+          if (!row || !['pending', 'in_progress'].includes(row.status || 'pending')) return;
+          if (row.status === state.id) return;
           reviewRequest(row, state.id, null).catch(() => {});
         });
       }
       column.append(heading, drop); list.append(column);
     }
     $('leadQueueHeading').textContent = owner ? 'Очередь команды' : 'Мои заявки';
-    $('leadQueueDescription').textContent = owner ? 'Перетаскивай новые заявки в «Сделаны» или «Отклонены».' : 'Твои заявки и решения по ним собраны по этапам.';
-    $('leadQueueStatus').textContent = owner ? 'В очереди: ' + queue.filter(row => row.status === 'pending').length + ' · всего ' + queue.length : 'Моих заявок: ' + personal.length;
-    $('leadQueuePendingCount').textContent = rows.filter(row => (row.status || 'pending') === 'pending').length;
+    $('leadQueueDescription').textContent = owner ? 'Перемещай новые заявки в «В работе», затем отмечай «Сделаны» или «Отклонены».' : 'Твои заявки и решения по ним собраны по этапам.';
+    const waiting = queue.filter(row => ['pending', 'in_progress'].includes(row.status || 'pending')).length;
+    $('leadQueueStatus').textContent = owner ? 'Ожидают решения: ' + waiting + ' · новых: ' + queue.filter(row => (row.status || 'pending') === 'pending').length + ' · всего: ' + queue.length : 'Моих заявок: ' + personal.length;
+    $('leadQueuePendingCount').textContent = rows.filter(row => ['pending', 'in_progress'].includes(row.status || 'pending')).length;
     $('leadQueueMore').hidden = !queueMore;
   }
   function renderMutual() {

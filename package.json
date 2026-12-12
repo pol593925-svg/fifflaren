@@ -6,6 +6,7 @@
   "scripts": {
     "start": "electron .",
     "pack": "electron-builder --win",
+    "build:web": "node build-web.cjs",
     "test:graphics": "node tools/validate-graphics.cjs",
     "test:ui": "node tools/ui-smoke.cjs",
     "test:graphics:browser": "node tools/graphics-smoke.cjs"

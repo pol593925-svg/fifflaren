@@ -1,7 +1,10 @@
 'use strict';
 
 (() => {
-  const ipc = require('electron').ipcRenderer;
+  const ipc = (() => {
+    try { return require('electron').ipcRenderer; }
+    catch { return { invoke: async () => null }; }
+  })();
   const $ = id => document.getElementById(id);
   let config = null, socket = null, rooms = [], selectedTeam = '', selfId = '', inRoom = false;
   let microphone = null, screen = null;
@@ -316,13 +319,17 @@
   async function startShare() {
     if (!inRoom || screen) return;
     try {
-      const sources = await ipc.invoke('team-call:sources');
-      const source = await chooseSource(sources || []);
-      if (!source) { await ipc.invoke('team-call:end-capture').catch(() => {}); status('Демонстрация отменена.'); return; }
-      screen = await navigator.mediaDevices.getUserMedia({ audio: false, video: { mandatory: {
-        chromeMediaSource: 'desktop', chromeMediaSourceId: source.id,
-        maxWidth: 1600, maxHeight: 900, maxFrameRate: 15
-      } } });
+      if (config?.web) {
+        screen = await navigator.mediaDevices.getDisplayMedia({ audio: false, video: { frameRate: { ideal: 15, max: 20 }, width: { ideal: 1600 }, height: { ideal: 900 } } });
+      } else {
+        const sources = await ipc.invoke('team-call:sources');
+        const source = await chooseSource(sources || []);
+        if (!source) { await ipc.invoke('team-call:end-capture').catch(() => {}); status('Демонстрация отменена.'); return; }
+        screen = await navigator.mediaDevices.getUserMedia({ audio: false, video: { mandatory: {
+          chromeMediaSource: 'desktop', chromeMediaSourceId: source.id,
+          maxWidth: 1600, maxHeight: 900, maxFrameRate: 15
+        } } });
+      }
       const track = screen.getVideoTracks()[0];
       if (!track) throw Error('Источник экрана не выбран.');
       track.contentHint = 'detail';

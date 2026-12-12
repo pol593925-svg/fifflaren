@@ -4864,7 +4864,7 @@ function sendScare() {
   if (!socket || !socket.connected) { alert("Нет соединения с сервером!"); return; }
   const target = document.getElementById("adminScareTarget")?.value || "all";
   if (!confirm(`😱 Запустить скример ${target === 'all' ? 'ВСЕМ' : 'для ' + target}?`)) return;
-  socket.emit('admin_scare', { target, from: currentUser, dataUrl: scareImageDataUrl });
+  socket.emit('admin_scare', { target, from: currentUser, token: currentProfileToken, dataUrl: scareImageDataUrl });
   const status = document.getElementById("adminScareStatus");
   if (status) { status.innerText = `😱 Скример запущен (${target === 'all' ? 'всем' : target})`; setTimeout(() => status.innerText = "", 4000); }
   scareImageDataUrl = null;

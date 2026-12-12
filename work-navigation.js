@@ -1,7 +1,7 @@
 /* One workspace entry, with existing work screens kept as its subsections. */
 (function () {
   'use strict';
-  const builtins = [['shift', 'Сегодня'], ['hq', 'Штаб'], ['leadsqueue', 'Заявки'], ['weekendreport', 'Отчёт выходные'], ['radio', 'Радио'], ['teamcalls', 'Созвон'], ['donor', 'Донор'], ['leave', 'Отпроситься'], ['notes', 'Заметки'], ['tasks', 'Задачи'], ['dating', 'Сайты знакомств']];
+  const builtins = [['leadsqueue', 'Канбан'], ['shift', 'Смена'], ['teamcalls', 'Созвон'], ['donor', 'Донор'], ['hq', 'Команда'], ['weekendreport', 'Отчёты'], ['admin', 'Настройки']];
   const entries = new Map();
   const custom = new Map();
   let ready = false, source, navigation, buttons, workGroup;
@@ -104,6 +104,10 @@
     navigation = document.createElement('nav');
     navigation.className = 'desk-workspace-nav';
     navigation.setAttribute('aria-label', 'Разделы смены');
+    const brand = document.createElement('div');
+    brand.className = 'desk-sidebar-brand';
+    brand.innerHTML = '<strong>Leads Hub</strong><small>РАБОЧЕЕ ПРОСТРАНСТВО</small>';
+    navigation.append(brand);
     buttons = document.createElement('div'); buttons.className = 'desk-workspace-tabs';
     navigation.append(buttons);
     const deskTools = document.querySelector('#tab-shift .desk-toolbar');

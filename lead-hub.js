@@ -140,11 +140,16 @@
       }
       column.append(heading, drop); list.append(column);
     }
-    $('leadQueueHeading').textContent = owner ? 'Очередь команды' : 'Мои заявки';
+    $('leadQueueHeading').textContent = 'Обзор и канбан запросов';
     $('leadQueueDescription').textContent = owner ? 'Перемещай новые заявки в «В работе», затем отмечай «Сделаны» или «Отклонены».' : 'Твои заявки и решения по ним собраны по этапам.';
     const waiting = queue.filter(row => ['pending', 'in_progress'].includes(row.status || 'pending')).length;
     $('leadQueueStatus').textContent = owner ? 'Ожидают решения: ' + waiting + ' · новых: ' + queue.filter(row => (row.status || 'pending') === 'pending').length + ' · всего: ' + queue.length : 'Моих заявок: ' + personal.length;
-    $('leadQueuePendingCount').textContent = rows.filter(row => ['pending', 'in_progress'].includes(row.status || 'pending')).length;
+    const count = state => rows.filter(row => (row.status || 'pending') === state).length;
+    $('leadQueueTotalCount').textContent = rows.length;
+    $('leadQueueNewCount').textContent = count('pending');
+    $('leadQueueProgressCount').textContent = count('in_progress');
+    $('leadQueueDoneCount').textContent = count('done');
+    $('leadQueueRejectedCount').textContent = count('rejected');
     $('leadQueueMore').hidden = !queueMore;
   }
   function renderMutual() {
@@ -207,6 +212,7 @@
     $('teamLeadRefresh').onclick = () => loadMutual().catch(() => {});
     $('leadQueueRefresh').onclick = () => (owner ? loadQueue() : loadMine()).catch(() => {});
     $('leadQueueMore').onclick = () => loadQueue(true).catch(() => {});
+    if (owner) setTimeout(() => window.HubWorkspace?.open('leadsqueue'), 0);
   }
   function subscribe(socket) {
     if (!socket) return;

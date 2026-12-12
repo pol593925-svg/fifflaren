@@ -45,3 +45,23 @@
 .lead-kanban-empty{padding:12px 5px;color:var(--hub-muted,#aab2bc);font-size:10px;text-align:center}
 @media(max-width:1050px){.lead-kanban{grid-template-columns:repeat(4,minmax(175px,1fr))}}
 @media(max-width:650px){.lead-kanban{grid-template-columns:1fr;overflow:visible}.lead-kanban-column{min-height:120px}.lead-kanban-drop{min-height:70px}}
+body.terra.personal-desk #tab-leadsqueue{--hub-bg:#f4f6f8;--hub-panel:#fff;--hub-raised:#f7f9fb;--hub-line:#e1e7ed;--hub-text:#1c2c3d;--hub-muted:#687b8e;--hub-accent:#4775d1;color:#1c2c3d;color-scheme:light}
+body.terra.personal-desk #tab-leadsqueue .card{border-color:#e0e6ec;background:#fff;color:#1c2c3d;box-shadow:0 4px 18px #18283a0a}
+body.terra.personal-desk #tab-leadsqueue .lead-queue-overview{display:grid;grid-template-columns:minmax(190px,.8fr) minmax(0,2fr);align-items:center;gap:16px;padding:16px 18px}
+body.terra.personal-desk #tab-leadsqueue .lead-queue-title h3{margin:5px 0 4px;font-size:19px;color:#1c2c3d}
+body.terra.personal-desk #tab-leadsqueue .lead-queue-title p{margin:0;color:#687b8e;font-size:10px}
+.lead-queue-metrics{display:grid;grid-template-columns:repeat(5,minmax(80px,1fr));gap:8px;min-width:0}
+.lead-queue-metric{display:grid;gap:8px;min-height:54px;padding:10px 11px;border:1px solid #e2e8ef;border-radius:10px;background:#fbfcfd}
+.lead-queue-metric span{color:#718194;font-size:9px;font-weight:700}
+.lead-queue-metric b{font-size:18px;line-height:1;color:#233448}
+.lead-queue-metric.metric-new{border-color:#d8e3fb;background:#f4f7ff}.lead-queue-metric.metric-new b{color:#4772cf}
+.lead-queue-metric.metric-progress{border-color:#f1e3b8;background:#fffaf0}.lead-queue-metric.metric-progress b{color:#9a7417}
+.lead-queue-metric.metric-done{border-color:#d6eadb;background:#f4fbf5}.lead-queue-metric.metric-done b{color:#348547}
+.lead-queue-metric.metric-rejected{border-color:#f1dada;background:#fff7f7}.lead-queue-metric.metric-rejected b{color:#c84949}
+body.terra.personal-desk #tab-leadsqueue .lead-queue-board{padding:16px}
+body.terra.personal-desk #tab-leadsqueue .lead-kanban-column{border-color:#e2e7ed;background:#f7f9fb}
+body.terra.personal-desk #tab-leadsqueue .lead-kanban-card{border:1px solid #e7ebef;background:#fff;box-shadow:0 2px 7px #1b2b3d08;color:#1c2c3d}
+body.terra.personal-desk #tab-leadsqueue .lead-request-heading strong{color:#233448}
+body.terra.personal-desk #tab-leadsqueue .lead-request-value{color:#2860b9}
+@media(max-width:1050px){body.terra.personal-desk #tab-leadsqueue .lead-queue-overview{grid-template-columns:1fr}.lead-queue-metrics{grid-template-columns:repeat(5,minmax(70px,1fr))}}
+@media(max-width:650px){.lead-queue-metrics{grid-template-columns:repeat(2,minmax(0,1fr))}.lead-queue-metric.metric-all{grid-column:1/-1}}

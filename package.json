@@ -11,6 +11,7 @@
     "test:graphics:browser": "node tools/graphics-smoke.cjs"
   },
   "build": {
+    "forceCodeSigning": true,
     "appId": "com.supporthub.app",
     "productName": "Leads Hub",
     "directories": {

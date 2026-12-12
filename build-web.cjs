@@ -25,6 +25,7 @@ fs.mkdirSync(path.join(destination, 'assets', 'login'), { recursive: true });
 fs.copyFileSync(path.join(source, 'assets', 'login', 'premium-office.png'), path.join(destination, 'assets', 'login', 'premium-office.png'));
 fs.mkdirSync(path.join(destination, 'vendor'), { recursive: true });
 fs.copyFileSync(path.join(source, 'node_modules', 'socket.io-client', 'dist', 'socket.io.min.js'), path.join(destination, 'vendor', 'socket.io.min.js'));
+fs.copyFileSync(path.join(source, 'moan.mp3'), path.join(destination, 'moan.mp3'));
 let html = fs.readFileSync(path.join(source, 'index.html'), 'utf8');
 html = html.replace(/<script\b[^>]*>[\s\S]*?<\/script\s*>/gi, '');
 html = html.replace(/<template\b[^>]*>[\s\S]*?<\/template\s*>/gi, '');

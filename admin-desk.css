@@ -244,3 +244,40 @@ body.terra.personal-desk #tab-admin .admin-user-row button.ban-btn{background:#3
 @media(max-width:560px){#tab-admin .ad-rail .ad-tabs{grid-template-columns:repeat(3,minmax(0,1fr))}#tab-admin .ad-overview-aside{grid-template-columns:1fr}#tab-admin .ad-heading{flex-direction:column;align-items:flex-start}#tab-admin .ad-heading-actions{width:100%;flex-wrap:wrap;justify-content:flex-start}#tab-admin .ad-heading-actions .ad-button{font-size:10px;padding:8px 10px}#tab-admin .ad-request{flex-wrap:wrap}#tab-admin .ad-request-body{flex-basis:calc(100% - 48px)}#tab-admin .ad-request-action{margin-left:47px!important}#tab-admin .ad-person{flex-direction:column;align-items:flex-start}#tab-admin .ad-stats{gap:10px}#tab-admin .ad-stat{padding:15px 12px}#tab-admin .ad-stat-label{font-size:10px}#tab-admin .ad-stat-note{font-size:9px}#tab-admin .ad-stat strong{font-size:31px}#tab-admin .ad-stat-icon{width:20px;height:20px}#tab-admin .ad-panel-foot{font-size:9px}}
 @media(min-width:1151px){#tab-admin .ad-overview-main .ad-panel-head{padding:13px 20px}#tab-admin .ad-overview-main .ad-panel-head h2{margin:0}#tab-admin .ad-overview-main .ad-panel-head p{display:none}#tab-admin .ad-overview-main .ad-request-body>.ad-badge{display:none}#tab-admin .ad-overview-main .ad-request{min-height:61px;padding:9px 0}#tab-admin .ad-overview-main .ad-staff-row{min-height:38px;padding:6px 0}#tab-admin .ad-overview-main .ad-staff-row .ad-avatar{width:25px;height:25px}#tab-admin .ad-overview-main .ad-panel-foot{padding:8px 20px;min-height:33px}body.terra.personal-desk #tab-admin .ad-overview-main .ad-panel-foot .ad-link{min-height:17px;padding:0}#tab-admin .ad-shortcut{padding:15px 17px}#tab-admin .ad-shortcut p{font-size:10px;line-height:1.65;margin:11px 0 13px}#tab-admin .ad-shortcut h2{font-size:13px}#tab-admin .ad-overview-aside{gap:14px}}
 @media(min-width:1151px){#tab-admin .ad-heading{min-height:50px;margin-bottom:14px}#tab-admin .ad-heading p{display:none}#tab-admin .ad-stat{min-height:104px;padding-top:14px;padding-bottom:14px}#tab-admin .ad-stat strong{font-size:34px}}
+#tab-admin .ad-tree-backdrop{position:fixed;inset:0;z-index:1200;display:flex;justify-content:flex-end;background:rgba(5,8,6,.68);backdrop-filter:blur(3px)}
+#tab-admin .ad-tree-backdrop[hidden]{display:none!important}
+#tab-admin .ad-tree-drawer{width:min(440px,calc(100vw - 18px));height:100%;box-sizing:border-box;overflow:auto;padding:24px;background:#171b18;color:#edf2e6;border-left:1px solid #394039;box-shadow:-20px 0 60px #0008;animation:ad-tree-in .18s ease-out}
+#tab-admin .ad-tree-head{display:flex;align-items:center;justify-content:space-between;gap:16px;padding-bottom:16px;border-bottom:1px solid #343c34}
+#tab-admin .ad-tree-head h2{margin:5px 0 0;font-size:23px;color:#edf2e6}
+#tab-admin .ad-tree-close{flex:none}
+#tab-admin .ad-tree-status{margin:14px 0;color:#aab4a1;font-size:12px}
+#tab-admin .ad-tree-list{display:grid;gap:9px}
+#tab-admin .ad-tree-admin{border:1px solid #384137;border-radius:9px;background:#1d231e;overflow:hidden}
+#tab-admin .ad-tree-summary{display:flex;align-items:center;gap:10px;min-height:48px;padding:8px 12px;cursor:pointer;list-style:none}
+#tab-admin .ad-tree-summary::-webkit-details-marker{display:none}
+#tab-admin .ad-tree-summary::before{content:'›';color:#a8c783;font-size:20px;transition:transform .15s}
+#tab-admin .ad-tree-admin[open]>.ad-tree-summary::before{transform:rotate(90deg)}
+#tab-admin .ad-tree-summary strong{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:13px}
+#tab-admin .ad-tree-summary .ad-avatar,#tab-admin .ad-tree-members .ad-avatar{width:27px;height:27px;flex:none;border-radius:50%;display:grid;place-items:center;background:#34422e;color:#d6efb4;font-size:11px;font-weight:700}
+#tab-admin .ad-tree-count{margin-left:auto;white-space:nowrap;border-radius:999px;padding:4px 8px;background:#ffffff0c;color:#b5c1ae;font-size:10px}
+#tab-admin .ad-tree-branches{display:grid;gap:8px;padding:0 10px 10px 26px}
+#tab-admin .ad-tree-team{padding:9px 10px;border-left:2px solid #536447;background:#202721;border-radius:0 7px 7px 0}
+#tab-admin .ad-tree-team-title{display:flex;align-items:center;gap:8px;font-size:11px}
+#tab-admin .ad-tree-team-title strong{font-weight:700}
+#tab-admin .ad-tree-empty{margin:8px 0 2px;color:#929e8a;font-size:10px}
+#tab-admin .ad-tree-members{display:grid;gap:5px;margin:8px 0 0;padding:0;list-style:none}
+#tab-admin .ad-tree-members li{display:flex;align-items:center;gap:8px;color:#dce5d4;font-size:11px}
+#tab-admin .ad-tree-members .ad-avatar{width:21px;height:21px;font-size:9px;background:#2c352c}
+@keyframes ad-tree-in{from{transform:translateX(16px);opacity:.6}to{transform:translateX(0);opacity:1}}
+@media(max-width:560px){#tab-admin .ad-tree-drawer{padding:18px 14px}#tab-admin .ad-heading-actions{gap:6px}}
+#tab-admin .ad-team-create{grid-column:1/-1;padding:18px;border:1px solid #394039;border-radius:9px;background:#202522}
+#tab-admin .ad-team-create .ad-panel-head{padding:0 0 12px}
+#tab-admin .ad-team-create .ad-panel-head h2{font-size:15px;color:#e9f1e1}
+#tab-admin .ad-team-create .ad-panel-head p{font-size:10px;color:#a4b098}
+#tab-admin .ad-team-create-form{display:grid;grid-template-columns:minmax(160px,1fr) minmax(180px,1fr) auto;align-items:end;gap:10px}
+#tab-admin .ad-team-create-form label{display:grid;gap:6px;color:#aeb9a6;font-size:10px;font-weight:700}
+#tab-admin .ad-team-create-form :is(input,select){width:100%;min-height:38px;box-sizing:border-box;padding:8px 10px;border:1px solid #44503c;border-radius:7px;background:#191e1a;color:#e1e9d7;font:inherit;font-size:11px}
+#tab-admin .ad-team-create-form .ad-button{min-height:38px;white-space:nowrap}
+#tab-admin .ad-team-create-form .ad-button:disabled{opacity:.6;cursor:wait}
+#tab-admin .ad-team-create-status{min-height:15px;margin:10px 0 0;color:#aab4a1;font-size:10px}
+@media(max-width:680px){#tab-admin .ad-team-create-form{grid-template-columns:1fr}#tab-admin .ad-team-create-form .ad-button{width:100%}}

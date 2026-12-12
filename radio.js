@@ -1,6 +1,7 @@
 (function(){
   'use strict';
   let cfg, station, revisionTime=0, timer, reading=false, listening=false, loadedId='', pending;
+  let playbackRecoveryTimer=null,recoveryCount=0,lastRecovery=0;
   let library=[], before=null, listing=0, volumeControl;
   const player=new Audio(), $=id=>document.getElementById(id);
   player.crossOrigin='anonymous';
@@ -8,7 +9,7 @@
   const reduced=matchMedia('(prefers-reduced-motion: reduce)');
   const owner=()=>cfg?.username.toLowerCase()==='fifflaren';
   const time=s=>Math.floor(s/60)+':'+String(Math.floor(s%60)).padStart(2,'0');
-  const say=s=>{$('radioNotice').textContent=s;$('radioToggle').title=s||'Подключиться к эфиру';};
+  const say=s=>{if($('radioNotice'))$('radioNotice').textContent=s;if($('radioEmployeeNotice'))$('radioEmployeeNotice').textContent=s;$('radioToggle').title=s||'Подключиться к эфиру';};
   function button(text,action){const b=document.createElement('button');b.type='button';b.textContent=text;b.onclick=action;return b;}
   async function request(path,init={}){
     const session=cfg;
@@ -25,9 +26,22 @@
   function draw(queueChanged){
     const t=station?.queue.find(t=>t.id===station.current);
     $('radioTitle').textContent=t?(station.playing?t.title:'Пауза · '+t.title):'Эфир ожидает трек';
+    if($('radioNowTitle'))$('radioNowTitle').textContent=t?.title||(station?.queue.length?'Подготовка эфира':'Эфир ожидает трек');
+    if($('radioNowMeta'))$('radioNowMeta').textContent=t?(t.source==='youtube'?'YouTube · '+time(t.duration):'Файл · '+time(t.duration)+(t.addedBy?' · добавил '+t.addedBy:'')):'Добавь песни — они появятся в общей очереди.';
+    const badge=$('radioAirBadge');if(badge){badge.textContent=station?.playing&&t?'ЭФИР ИДЁТ':t?'ЭФИР НА ПАУЗЕ':'ЭФИР ОЖИДАЕТ ТРЕК';badge.classList.toggle('is-playing',!!(station?.playing&&t));}
     $('radioToggle').textContent=listening?'■':'▶';$('radioToggle').setAttribute('aria-pressed',String(listening));
     $('radioToggle').setAttribute('aria-label',listening?'Отключиться от радио':'Слушать общий эфир');
-    if(!owner()||!station)return;
+    if(!owner()){
+      const title=$('radioEmployeeTitle'),meta=$('radioEmployeeMeta'),toggle=$('radioEmployeeToggle');
+      if(title)title.textContent=t?.title||(station?.queue.length?'Подготовка эфира':'Эфир пока пуст');
+      if(meta)meta.textContent=t?(station.playing?'В эфире · '+time(t.duration):'Пауза в эфире · '+time(t.duration)):'Как только администратор включит трек, он появится здесь.';
+      if(toggle){toggle.textContent=listening?'Пауза у меня':'Слушать эфир';toggle.setAttribute('aria-pressed',String(listening));toggle.disabled=!t||!station?.playing;}
+      const fill=$('radioEmployeeProgressFill');if(fill&&t){const position=station.position+(station.playing?Math.max(0,performance.now()-revisionTime)/1000:0);fill.style.width=Math.min(100,position/t.duration*100)+'%';}else if(fill)fill.style.width='0%';
+      const listeners=$('radioEmployeeListeners'),count=$('radioCount')?.textContent;if(listeners)listeners.textContent='♫ · '+(count&&count!=='—'?count:'—')+' слушают';
+      if(queueChanged){const upcoming=$('radioEmployeeUpcoming');if(upcoming){upcoming.replaceChildren();const rows=station?.upNext||[];if(!rows.length){const item=document.createElement('li');item.className='radio-employee-empty';item.textContent='Следующих треков пока нет.';upcoming.append(item);}else rows.forEach((track,index)=>{const item=document.createElement('li'),number=document.createElement('span'),info=document.createElement('span'),duration=document.createElement('span');item.className='radio-employee-track-row';number.className='radio-employee-track-number';number.textContent=String(index+1).padStart(2,'0');info.className='radio-employee-track-info';const name=document.createElement('strong'),source=document.createElement('small');name.textContent=track.title||'Трек';source.textContent=track.source==='youtube'?'YouTube':'Общий эфир';duration.className='radio-employee-duration';duration.textContent=time(track.duration||0);info.append(name,source);item.append(number,info,duration);upcoming.append(item);});}}
+      return;
+    }
+    if(!station)return;
     $('radioBroadcast').textContent=station.playing?'Пауза эфира':'Начать эфир';
     for(const id of ['radioBroadcast','radioPrev','radioNext','radioSeek'])$(id).disabled=!t;
     if(t&&document.activeElement!==$('radioSeek')){$('radioSeek').max=t.duration;$('radioSeek').value=station.position;}
@@ -114,26 +128,51 @@
     if(!on){stopMeter();if(context){context.close().catch(()=>{});context=null;}}
     updateLights();
   }
+  function toggleListening(){
+    if(listening){listening=false;release();setLights(false);draw(false);return;}
+    listening=true;draw(false);
+    const current=station?.queue.find(track=>track.id===station.current);
+    if(current?.source!=='youtube'&&loadedId===station?.current&&player.src){
+      if(player.readyState>=1&&Number.isFinite(player.duration)){const target=station.position+Math.max(0,performance.now()-revisionTime)/1000;if(Math.abs(player.currentTime-target)>1.8)player.currentTime=Math.min(target,player.duration-.01);}
+      const starting=player.play();starting?.catch(error=>{if(error.name==='NotAllowedError'){listening=false;release();draw(false);say('Браузер заблокировал звук. Нажми «Слушать эфир» ещё раз.');}else say(error.message||'Не удалось начать воспроизведение.');});
+    }
+    pull();
+  }
   function refreshPlayback(){
     const playing=audible();
     if(presence?.connected&&reported!==playing){presence.emit('listening',playing);reported=playing;}
     updateLights();
   }
   function sound(on){sounding=on;refreshPlayback();}
-  player.addEventListener('playing',()=>sound(true));
-  for(const event of ['pause','waiting','seeking','ended','emptied','error'])player.addEventListener(event,()=>sound(false));
+  for(const event of ['pause','seeking','ended','emptied'])player.addEventListener(event,()=>sound(false));
+  function schedulePlaybackRecovery(delay=7000){
+    clearTimeout(playbackRecoveryTimer);
+    playbackRecoveryTimer=setTimeout(()=>{
+      playbackRecoveryTimer=null;
+      if(!listening||!station?.playing||!station.current||!loadedId||window.HubRadioYouTube?.active)return;
+      const now=Date.now();if(now-lastRecovery<6000)return;lastRecovery=now;recoveryCount++;
+      say('Буферизация затянулась. Переподключаем трек…');release();
+      const wait=Math.min(8000,1000*Math.min(recoveryCount,8));
+      playbackRecoveryTimer=setTimeout(()=>{playbackRecoveryTimer=null;if(listening&&station?.playing)sync().catch(e=>say(e.message));},wait);
+    },delay);
+  }
+  for(const event of ['waiting','stalled'])player.addEventListener(event,()=>{sound(false);schedulePlaybackRecovery();});
+  player.addEventListener('playing',()=>{clearTimeout(playbackRecoveryTimer);playbackRecoveryTimer=null;recoveryCount=0;sound(true);});
   player.addEventListener('seeked',()=>{if(!player.paused&&player.readyState>=3)sound(true);});
+  player.addEventListener('canplay',()=>{if(listening&&station?.playing)sync().catch(e=>say(e.message));});
   player.addEventListener('volumechange',()=>{refreshPlayback();if(window.HubRadioYouTube?.active)sync().catch(e=>say(e.message));});
   document.addEventListener('visibilitychange',updateLights);reduced.addEventListener('change',updateLights);
   function release(){
+    clearTimeout(playbackRecoveryTimer);playbackRecoveryTimer=null;
     window.HubRadioYouTube?.release();
     sound(false);
     if(!pending&&!loadedId)return;pending?.abort();pending=null;player.pause();player.removeAttribute('src');player.load();loadedId='';
   }
   async function sync(){
-    if(!listening||!station?.current){if(loadedId||pending)release();return;}
+    if(!station?.current){if(loadedId||pending)release();return;}
     const track=station.queue.find(t=>t.id===station.current);
     if(track?.source==='youtube'){
+      if(!listening){if(window.HubRadioYouTube?.active)release();return;}
       if(loadedId!==track.id){release();loadedId=track.id;}
       window.HubRadioYouTube?.sync(track,{playing:station.playing,position:Math.min(track.duration,station.position+(station.playing?Math.max(0,performance.now()-revisionTime)/1000:0)),volume:player.muted?0:Math.round(player.volume*100)});return;
     }
@@ -144,14 +183,16 @@
       if(pending?.track===id)return;release();const job=new AbortController();job.track=id;pending=job;
       try{
         const {ticket}=await (await request('audio/'+id+'/ticket',{method:'POST',signal:job.signal})).json();
-        if(job.signal.aborted||pending!==job||station.current!==id||!listening)return;
+        if(job.signal.aborted||pending!==job||station.current!==id)return;
         loadedId=id;player.src=cfg.server+'/api/radio/audio/'+id+'?ticket='+encodeURIComponent(ticket);
       }catch(e){if(job.signal.aborted)return;throw e;}finally{if(pending===job)pending=null;}
     }
-    if(!player.readyState)return;
+    if(!listening)return;
+    if(player.readyState<3)return;
     const target=station.position+Math.max(0,performance.now()-revisionTime)/1000;
     if(target>=player.duration)return;
-    if(Math.abs(player.currentTime-target)>.5)player.currentTime=target;
+    // Frequent tiny seeks make the stream sound choppy; only correct meaningful drift.
+    if(Math.abs(player.currentTime-target)>1.8)player.currentTime=target;
     if(player.paused){try{await player.play();}catch(e){if(e.name==='NotAllowedError'){listening=false;release();setLights(false);draw(false);say('Нажми ▶ для прослушивания.');}else if(e.name!=='AbortError')throw e;}}
   }
   async function pull(){
@@ -231,7 +272,8 @@
   }
   function start(session){
     stop();cfg=session;window.HubCinema?.start(session);library=[];before=null;
-    $('radioTabButton').style.display=owner()?'':'none';
+    $('radioTabButton').style.display='';
+    $('radioAdminPage')?.toggleAttribute('hidden',!owner());$('radioEmployeePage')?.toggleAttribute('hidden',owner());
     if(!$('hubRadio')){const tools=document.querySelector('.hub-tools');if(!tools)return;
       const box=document.createElement('div');box.id='hubRadio';
       box.innerHTML='<button id="radioToggle" type="button" aria-label="Слушать общий эфир">▶</button><div><small>КОМАНДНОЕ РАДИО</small><span id="radioTitle">Подключиться к эфиру</span></div><span id="radioVolumeControls"></span>';
@@ -255,15 +297,17 @@
     window.HubRadioYouTube?.mount({server:session.server,isOwner:owner(),api:async(route,body)=>await(await request(route,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body)})).json(),onAdded:(s,playNow)=>{if(playNow)listening=true;installState(s);},onPreviewPlaying:pausePersonal,onPlayback:sound,onStop:pausePersonal});
     showAudience(null);connectAudience(session);
     volumeControl=HubMediaVolume.mount($('radioVolumeControls'),player,{id:'radioVolume',label:'радио',key:'hub-radio-volume:'+session.username,initial:40});
-    draw(false);$('radioToggle').onclick=()=>{listening=!listening;if(!listening){release();setLights(false);}draw(false);if(listening)pull();};
+    draw(false);$('radioToggle').onclick=toggleListening;$('radioEmployeeToggle').onclick=toggleListening;
+    $('radioEmployeeAddSong').onclick=()=>$('radioAddSong')?.click();$('radioEmployeePhoneUpload').onclick=()=>$('radioPhoneUpload')?.click();
+    player.preload='auto';player.playsInline=true;
     $('radioFiles').onchange=upload;$('radioBroadcast').onclick=()=>control(station?.playing?'pause':'play');
     $('radioPrev').onclick=()=>control('previous');$('radioNext').onclick=()=>control('next');
     $('radioSeek').onchange=e=>control('seek',{id:station?.current,position:Number(e.target.value)});
     $('radioTabButton').onclick=()=>{pull();loadLibrary();};$('radioMore').onclick=()=>loadLibrary(true);
     player.onloadedmetadata=()=>sync().catch(e=>say(e.message));
-    player.onended=pull;player.onerror=()=>{if(listening&&loadedId){release();say('Не удалось получить аудио. Переподключаемся к эфиру.');}};
-    timer=setInterval(()=>{if(listening||owner()&&$('tab-radio').classList.contains('active'))pull();},2000);
-    if(owner()){pull();loadLibrary();if(session.radioPC)session.radioPC.connect(session.token).catch(e=>{if(cfg===session)say(e.message);});}
+    player.onended=pull;player.onerror=()=>{if(listening&&loadedId){say('Поток прервался. Переподключаемся к эфиру…');schedulePlaybackRecovery(0);}};
+    timer=setInterval(()=>{if(listening||$('tab-radio').classList.contains('active'))pull();},2000);
+    pull();if(owner()){loadLibrary();if(session.radioPC)session.radioPC.connect(session.token).catch(e=>{if(cfg===session)say(e.message);});}
   }
   window.addEventListener('pagehide',stop);
   window.HubRadio={start,stop};

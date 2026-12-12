@@ -42,12 +42,12 @@ function localDateStr(d = new Date()) {
 
 // ==================== АВТОРИЗАЦИЯ ====================
 document.addEventListener("DOMContentLoaded", () => {
-  window.HubReleaseIntro?.start({version:'6.2.1'});
+  window.HubReleaseIntro?.start({version:'9.0.0-alpha.0'});
   HubLogin.mount({server:SERVER_API_URL,ipc:ipcRenderer,offboard:()=>HubAccess.offer(false),onAuthenticated:async data=>{
     currentUser=data.username;currentRole=data.role||'user';currentProfileToken=data.callsToken;
-    const account={username:data.username,token:data.callsToken,server:SERVER_API_URL,io,cinemaPC,radioPC,openCinemaDrink,cinemaFullscreen:on=>ipcRenderer.send('cinema-fullscreen',on),notify:payload=>ipcRenderer.send('lead-notification',payload)};
+    const account={username:data.username,role:data.role||'user',team:data.team||'',token:data.callsToken,server:SERVER_API_URL,io,cinemaPC,radioPC,openCinemaDrink,cinemaFullscreen:on=>ipcRenderer.send('cinema-fullscreen',on),notify:payload=>ipcRenderer.send('lead-notification',payload)};
     const api=async(route,init={})=>{const response=await fetch(SERVER_API_URL+route,{...init,headers:{Authorization:'Bearer '+data.callsToken,'Content-Type':'application/json',...(init.headers||{})}});const result=await response.json();if(!response.ok||!result.success)throw Error(result.message||'Не удалось выполнить запрос');return result;};
-    HubLeads.start(account);window.HubOffice?.start(account);HubAccess.start(account);HubRadio.start(account);
+    HubLeads.start(account);window.HubOffice?.start(account);HubAccess.start(account);HubRadio.start(account);window.HubTeamCallsApp?.start(account);window.HubDonor?.start(account);window.HubWeekendReport?.start(account);
     window.HubHunts?.start(account,{api,canReview:()=>data.username.toLowerCase()==='fifflaren'});
     HubGames.configure(account);
     HubAssistance.configure(account);
@@ -785,15 +785,16 @@ async function loadAdminUsers() {
   const targetSelect = document.getElementById("adminNotifyTarget");
 
   try {
-    const data = await fetchAdmin(`${SERVER_API_URL}/api/admin/users`);
-    if (!data.success) {
+    const response = await fetch(`${SERVER_API_URL}/api/team-management/users`, { headers: { Authorization: `Bearer ${currentProfileToken}` }, cache: 'no-store' });
+    const data = await response.json();
+    if (!response.ok || !data.success) {
       if (container) container.innerHTML = "<p style='color:red;'>Ошибка загрузки</p>";
       return;
     }
 
-    data.users = (data.users || []).filter(user =>
-      String(user.username || '').trim().toLowerCase() === 'fifflaren' ||
-      String(user.team || '').trim().toLowerCase() === 'fifflaren');
+    data.users = data.users || [];
+    const teamRows = data.teams || [];
+    const managerOptions = teamRows.map(team => `<option value="${escapeHtml(team.name)}">${escapeHtml(team.name)}</option>`).join('');
 
     // Селект получателей уведомления
     if (targetSelect) {
@@ -831,7 +832,7 @@ async function loadAdminUsers() {
       try {
         const teamsRes = await fetch(`${SERVER_API_URL}/api/teams`);
         const teamsData = await teamsRes.json();
-        (teamsData.teams || []).filter(t => String(t.name || '').trim().toLowerCase() === 'fifflaren').forEach(t => {
+        (teamsData.teams || []).forEach(t => {
           const opt = document.createElement("option");
           opt.value = 'team:' + t.name;
           opt.textContent = '🏴 ' + t.name;
@@ -858,9 +859,10 @@ async function loadAdminUsers() {
             <button onclick="saveEmail('${u.username}')" style="font-size:10px; padding:2px 6px;">📧</button>
           </div>
           <div>
-            ${u.username !== 'fifflaren'
+            ${currentUser.toLowerCase() === 'fifflaren' && u.username !== 'fifflaren'
               ? `<button onclick="toggleAdminRole('${u.username}', '${u.role === 'admin' ? 'user' : 'admin'}')">${u.role === 'admin' ? '👑 Забрать админку' : '➕ Сделать админом'}</button>`
-              : '<span style="color:#ff6b6b; font-size:11px;">👑 главный админ</span>'}
+              : u.username === 'fifflaren' ? '<span style="color:#ff6b6b; font-size:11px;">👑 главный админ</span>' : ''}
+            ${currentUser.toLowerCase() === 'fifflaren' && u.role !== 'admin' ? `<div style="margin:4px 0"><select id="teamFor-${u.username}" style="font-size:10px;max-width:130px">${managerOptions}</select><button onclick="assignUserTeam('${u.username}')" style="font-size:10px;padding:2px 6px">Сохранить команду</button></div>` : `<small style="display:block;color:#888">Команда: ${escapeHtml(u.team || '—')}</small>`}
             <button onclick="toggleUserMute('${u.username}', ${!u.isMuted})">${u.isMuted ? 'Размутить' : 'Мут'}</button>
             <button class="ban-btn" onclick="toggleUserBan('${u.username}', ${!u.isBanned})">${u.isBanned ? 'Разбанить' : 'Бан'}</button>
             <select id="cbDur-${u.username}" style="font-size:10px; width:82px; margin-top:3px;">
@@ -877,12 +879,15 @@ async function loadAdminUsers() {
           </div>
         `;
         container.appendChild(row);
+        const teamSelect = document.getElementById(`teamFor-${u.username}`);
+        if (teamSelect) teamSelect.value = u.team || '';
       });
     }
   } catch (err) {
     if (container) container.innerHTML = "<p style='color:red;'>Ошибка соединения с сервером</p>";
   }
 }
+window.loadAdminUsers = loadAdminUsers;
 
 // --- Отправка фото в отдельное окно сотруднику ---
 let adminImageDataUrl = null;
@@ -1732,18 +1737,33 @@ window.toggleAdminRole = async (username, role) => {
   const action = role === 'admin' ? 'выдать админку' : 'забрать админку';
   if (!confirm(`Точно ${action} пользователю ${username}?`)) return;
   try {
-    const res = await fetch(`${SERVER_API_URL}/api/admin/role`, {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
+    const res = await fetch(`${SERVER_API_URL}/api/team-management/users/${encodeURIComponent(username)}/role`, {
+      method: 'PATCH',
+      headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${currentProfileToken}` },
       body: JSON.stringify({ adminUsername: currentUser, username, role })
     });
     const data = await res.json();
     if (!data.success) { alert(data.message || 'Ошибка'); return; }
     loadAdminStats();
     loadAdminUsers();
+    loadAdminTeams(); loadTeamsForAuth();
   } catch (err) {
     alert("Ошибка соединения: " + err.message);
   }
+};
+
+window.assignUserTeam = async username => {
+  const select = document.getElementById(`teamFor-${username}`);
+  if (!select || !currentProfileToken) return;
+  try {
+    const response = await fetch(`${SERVER_API_URL}/api/team-management/users/${encodeURIComponent(username)}/team`, {
+      method: 'PATCH', headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${currentProfileToken}` },
+      body: JSON.stringify({ team: select.value })
+    });
+    const data = await response.json();
+    if (!response.ok || !data.success) throw Error(data.message || 'Не удалось назначить команду.');
+    loadAdminUsers(); loadHQRoster();
+  } catch (error) { alert(error.message); }
 };
 
 // Смена пароля юзеру (если забыл) — кнопка в таблице админки
@@ -4244,6 +4264,7 @@ bindClick("logoutBtn", async () => {
   currentProfileToken = '';
   await HubLogin.signOut();
   HubRadio.stop();
+  window.HubWeekendReport?.stop();
   await HubGames.close();
   const keepPreferences = new Set(['hub-brave-install-seen','hub-office-installation','hub-graphite-theme-v1','sh_theme','terra-appearance']);
   for(const key of Object.keys(localStorage))if(!key.startsWith('hub-call-draft:')&&!key.startsWith('hub-radio-upload:')&&!key.startsWith('hub-cinema-upload:')&&!key.startsWith('hub-cinema-poster:')&&!keepPreferences.has(key))localStorage.removeItem(key);

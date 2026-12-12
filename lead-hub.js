@@ -2,7 +2,7 @@
 
 (() => {
   const $ = id => document.getElementById(id);
-  const labels = { pending: 'В ожидании', done: 'Сделан', rejected: 'Отклонён' };
+  const labels = { pending: 'Новые', done: 'Сделаны', rejected: 'Отклонены' };
   let session = null, personal = [], queue = [], mutual = [], owner = false, queuePage = 0;
   let personalPage = 0, queueMore = false, personalMore = false;
   const authors = new Map();
@@ -45,8 +45,24 @@
     line.append(node('small', new Intl.DateTimeFormat('ru', { day: '2-digit', month: 'short', hour: '2-digit', minute: '2-digit' }).format(new Date(row.createdAt))));
     return line;
   }
+  async function reviewRequest(row, next, message, buttons = []) {
+    try {
+      const data = await api('/api/owner/lead-requests/' + encodeURIComponent(row.id), {
+        method: 'PATCH', body: JSON.stringify({ status: next, version: row.version || 0 })
+      });
+      queue = queue.map(item => item.id === row.id ? data.request : item);
+      renderQueue(); loadMine().catch(() => {});
+      if (message) message.textContent = 'Решение отправлено сотруднику.';
+    } catch (error) {
+      if (message) message.textContent = error.message;
+      else $('leadQueueStatus').textContent = error.message;
+      for (const button of buttons) button.disabled = false;
+      throw error;
+    }
+  }
   function renderRequest(row, review = false) {
-    const article = node('article', undefined, 'lead-request-entry');
+    const article = node('article', undefined, 'lead-request-entry lead-kanban-card');
+    article.draggable = review && row.status === 'pending'; article.dataset.requestId = row.id;
     const title = row.requestType === 'site' ? 'Запрос сайта' : 'Запрос номера';
     const status = labels[row.status] || labels.pending;
     article.append(authorLine(row));
@@ -66,14 +82,7 @@
         button.onclick = async () => {
           if (button.disabled) return;
           done.disabled = rejected.disabled = true; message.textContent = 'Сохраняем решение…';
-          try {
-            const data = await api('/api/owner/lead-requests/' + encodeURIComponent(row.id), {
-              method: 'PATCH', body: JSON.stringify({ status: next, version: row.version || 0 })
-            });
-            queue = queue.map(item => item.id === row.id ? data.request : item);
-            renderQueue(); loadMine().catch(() => {});
-            message.textContent = 'Решение отправлено сотруднику.';
-          } catch (error) { message.textContent = error.message; done.disabled = rejected.disabled = false; }
+          reviewRequest(row, next, message, [done, rejected]).catch(() => {});
         };
         actions.append(button);
       }
@@ -91,11 +100,44 @@
   }
   function renderQueue() {
     const list = $('leadRequestsQueue'); if (!list) return;
+    const rows = owner ? queue : personal;
     list.replaceChildren();
-    if (!queue.length) list.append(node('p', 'Заявок пока нет.', 'lead-empty'));
-    for (const row of queue) list.append(renderRequest(row, true));
-    $('leadQueueStatus').textContent = 'В очереди: ' + queue.filter(row => row.status === 'pending').length + ' · всего ' + queue.length;
-    $('leadQueuePendingCount').textContent = queue.filter(row => row.status === 'pending').length;
+    const states = [
+      { id: 'pending', title: 'Новые' },
+      { id: 'done', title: 'Сделаны' },
+      { id: 'rejected', title: 'Отклонены' }
+    ];
+    for (const state of states) {
+      const column = node('section', undefined, 'lead-kanban-column');
+      const cards = rows.filter(row => (row.status || 'pending') === state.id);
+      const heading = node('div', undefined, 'lead-kanban-head');
+      heading.append(node('span', state.title), node('span', String(cards.length), 'lead-kanban-count'));
+      const drop = node('div', undefined, 'lead-kanban-drop');
+      if (!cards.length) drop.append(node('p', 'Перетащи сюда заявку', 'lead-kanban-empty'));
+      for (const row of cards) {
+        const card = renderRequest(row, owner);
+        if (card.draggable) {
+          card.addEventListener('dragstart', event => { event.dataTransfer.setData('text/plain', row.id); event.dataTransfer.effectAllowed = 'move'; card.classList.add('is-dragging'); });
+          card.addEventListener('dragend', () => card.classList.remove('is-dragging'));
+        }
+        drop.append(card);
+      }
+      if (owner && state.id !== 'pending') {
+        column.addEventListener('dragover', event => { event.preventDefault(); column.classList.add('is-drop-target'); });
+        column.addEventListener('dragleave', event => { if (!column.contains(event.relatedTarget)) column.classList.remove('is-drop-target'); });
+        column.addEventListener('drop', event => {
+          event.preventDefault(); column.classList.remove('is-drop-target');
+          const row = queue.find(item => item.id === event.dataTransfer.getData('text/plain'));
+          if (!row || row.status !== 'pending') return;
+          reviewRequest(row, state.id, null).catch(() => {});
+        });
+      }
+      column.append(heading, drop); list.append(column);
+    }
+    $('leadQueueHeading').textContent = owner ? 'Очередь команды' : 'Мои заявки';
+    $('leadQueueDescription').textContent = owner ? 'Перетаскивай новые заявки в «Сделаны» или «Отклонены».' : 'Твои заявки и решения по ним собраны по этапам.';
+    $('leadQueueStatus').textContent = owner ? 'В очереди: ' + queue.filter(row => row.status === 'pending').length + ' · всего ' + queue.length : 'Моих заявок: ' + personal.length;
+    $('leadQueuePendingCount').textContent = rows.filter(row => (row.status || 'pending') === 'pending').length;
     $('leadQueueMore').hidden = !queueMore;
   }
   function renderMutual() {
@@ -116,7 +158,7 @@
     const page = append ? personalPage + 1 : 0;
     const data = await api('/api/lead-requests/mine?page=' + page);
     personalPage = page; personalMore = data.hasMore;
-    personal = append ? personal.concat(data.requests) : data.requests; renderMine();
+    personal = append ? personal.concat(data.requests) : data.requests; renderMine(); if (!owner) renderQueue();
   }
   async function loadQueue(append = false) {
     if (!session || !owner) return;
@@ -139,16 +181,16 @@
   }
   async function submitRequest(fields) {
     const data = await api('/api/lead-requests', { method: 'POST', body: JSON.stringify(fields) });
-    if (data.request) { personal = [data.request, ...personal.filter(row => row.id !== data.request.id)]; renderMine(); }
+    if (data.request) { personal = [data.request, ...personal.filter(row => row.id !== data.request.id)]; renderMine(); if (!owner) renderQueue(); }
     return data;
   }
   function start(config) {
-    session = config; owner = String(config.username).toLowerCase() === 'fifflaren';
+    session = config; owner = config.role === 'admin' || String(config.username).toLowerCase() === 'fifflaren';
     notify = config.notify || (() => {});
     personal = []; mutual = []; queue = []; personalPage = queuePage = 0; personalMore = queueMore = false;
     const leadHeading = document.querySelector('#teamLeadFeed h3');
     if (leadHeading) leadHeading.textContent = owner ? 'Взаимные лиды сотрудников' : 'Мои взаимные лиды';
-    $('leadQueueTabBtn').hidden = !owner;
+    $('leadQueueTabBtn').hidden = false;
     renderMine(); renderMutual(); if (owner) renderQueue();
     loadMine().catch(error => { $('myLeadRequestsStatus').textContent = error.message; });
     loadMutual().catch(error => { $('teamLeadList').textContent = error.message; });
@@ -156,7 +198,7 @@
     $('myLeadRequestsRefresh').onclick = () => loadMine().catch(() => {});
     $('myLeadRequestsMore').onclick = () => loadMine(true).catch(() => {});
     $('teamLeadRefresh').onclick = () => loadMutual().catch(() => {});
-    $('leadQueueRefresh').onclick = () => loadQueue().catch(() => {});
+    $('leadQueueRefresh').onclick = () => (owner ? loadQueue() : loadMine()).catch(() => {});
     $('leadQueueMore').onclick = () => loadQueue(true).catch(() => {});
   }
   function subscribe(socket) {
@@ -176,12 +218,13 @@
     });
     socket.on('lead_request_updated', row => {
       if (!session || !row?.id) return;
-      remember({ request: row }); personal = [row, ...personal.filter(item => item.id !== row.id)]; renderMine();
+      remember({ request: row }); personal = [row, ...personal.filter(item => item.id !== row.id)]; renderMine(); if (!owner) renderQueue();
+      if (owner) { queue = [row, ...queue.filter(item => item.id !== row.id)]; renderQueue(); }
       configNotify({ title: 'Решение по заявке', text: (row.requestType === 'site' ? row.siteName : row.number) + ' · ' + (labels[row.status] || '') });
     });
   }
   let notify = () => {};
   function configNotify(payload) { try { notify(payload); } catch {} }
-  function open() { if (!owner) return; $('leadQueueTabBtn').click(); loadQueue().catch(() => {}); }
+  function open() { $('leadQueueTabBtn').click(); (owner ? loadQueue() : loadMine()).catch(() => {}); }
   window.HubLeads = { start, subscribe, submitMutualLead, submitRequest, loadQueue, open, setNotify(fn) { notify = fn || (() => {}); } };
 })();

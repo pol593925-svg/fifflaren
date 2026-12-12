@@ -519,6 +519,18 @@ ipcMain.on('force-restart', () => {
 });
 
 const assistanceService=require('./assistance-native').install({ipcMain,BrowserWindow,screen,shell,clipboard:require('electron').clipboard,desktopCapturer,globalShortcut:require('electron').globalShortcut,app,getMain:()=>mainWindow});
+const teamCallCaptureGrants=new WeakSet();
+ipcMain.handle('team-call:sources',async event=>{
+  if(event.sender!==mainWindow?.webContents||event.senderFrame!==mainWindow.webContents.mainFrame)throw Error('Недоступный источник запроса');
+  const sources=await desktopCapturer.getSources({types:['screen','window'],thumbnailSize:{width:320,height:180},fetchWindowIcons:false});
+  teamCallCaptureGrants.add(event.sender);
+  const sender=event.sender;const expiry=setTimeout(()=>teamCallCaptureGrants.delete(sender),60000);expiry.unref?.();
+  return sources.filter(source=>!source.thumbnail.isEmpty()).map(source=>({id:source.id,name:source.name.slice(0,160),thumbnail:'data:image/jpeg;base64,'+source.thumbnail.toJPEG(58).toString('base64')}));
+});
+ipcMain.handle('team-call:end-capture',event=>{
+  if(event.sender!==mainWindow?.webContents||event.senderFrame!==mainWindow.webContents.mainFrame)return false;
+  teamCallCaptureGrants.delete(event.sender);return true;
+});
 // --- СКРИНШОТ ЭКРАНА СОТРУДНИКА (3.6.0) ---
 require('./browser-cookies').install({ipcMain,dialog,getWindow:()=>mainWindow});
 ipcMain.handle('offer-support-hub-removal', async(event)=>{
@@ -562,7 +574,11 @@ app.whenReady().then(() => {
 
   // Разрешаем микрофон (голосовые в ЛС) и медиа; pointerLock — для прицела в КС 1.6
   session.defaultSession.setPermissionRequestHandler((wc, permission, cb) => {
-    cb(permission==='display-capture' ? assistanceService.canCapture(wc) : ['media', 'audioCapture', 'speaker-selection', 'pointerLock', 'fullscreen'].includes(permission));
+    if(permission==='display-capture'){
+      if(assistanceService.canCapture(wc)){cb(true);return;}
+      const allowed=teamCallCaptureGrants.has(wc);teamCallCaptureGrants.delete(wc);cb(allowed);return;
+    }
+    cb(['media', 'audioCapture', 'speaker-selection', 'pointerLock', 'fullscreen'].includes(permission));
   });
 
   // Автозапуск с Windows включён по умолчанию

@@ -1,6 +1,6 @@
 {
   "name": "support-hub-desktop",
-  "version": "6.2.1",
+  "version": "9.0.0-alpha.0",
   "description": "Leads Hub",
   "main": "main.js",
   "scripts": {

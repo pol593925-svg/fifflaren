@@ -30,6 +30,7 @@
   let epoch = 0, sequence = 0, activeFetch = null, refreshTimer = null, timer = null;
   let dashboard = null, state = 'idle', lastUpdated = null, socket = null, socketHandlers = [];
   const panes = new Map(), tabButtons = new Map();
+  let structureDrawer = null;
 
   function node(tag, text, className) {
     const element = document.createElement(tag);
@@ -110,6 +111,140 @@
     result.append(copy, artwork); return result;
   }
   function ownerOnly(element) { element.dataset.adminOwner = 'true'; return element; }
+  function makeStructureDrawer() {
+    const backdrop = node('div', undefined, 'ad-tree-backdrop'); backdrop.hidden = true;
+    backdrop.addEventListener('click', event => { if (event.target === backdrop) closeStructure(); });
+    const drawer = node('aside', undefined, 'ad-tree-drawer'); drawer.setAttribute('role', 'dialog');
+    drawer.setAttribute('aria-modal', 'true'); drawer.setAttribute('aria-labelledby', 'adminDeskTreeTitle');
+    const head = node('header', undefined, 'ad-tree-head');
+    const title = node('div'); title.append(node('span', 'КОМАНДЫ И ДОСТУПЫ', 'ad-eyebrow'), node('h2', 'Структура', '')); title.lastChild.id = 'adminDeskTreeTitle';
+    const close = button('Закрыть', closeStructure, {icon: 'check', className: 'ad-tree-close'}); close.setAttribute('aria-label', 'Закрыть структуру');
+    head.append(title, close);
+    const status = node('p', 'Загружаем команды…', 'ad-tree-status'); status.id = 'adminDeskTreeStatus'; status.setAttribute('role', 'status');
+    const tree = node('div', undefined, 'ad-tree-list'); tree.id = 'adminDeskTreeList';
+    drawer.append(head, status, tree); backdrop.append(drawer); root.append(backdrop); structureDrawer = backdrop;
+    document.addEventListener('keydown', event => { if (event.key === 'Escape' && !structureDrawer?.hidden) closeStructure(); });
+  }
+  function closeStructure() {
+    if (!structureDrawer) return;
+    structureDrawer.hidden = true;
+    $('adminDeskStructure')?.setAttribute('aria-expanded', 'false');
+    $('adminDeskStructure')?.focus();
+  }
+  function renderStructure(data) {
+    const list = $('adminDeskTreeList'); list.replaceChildren();
+    const people = Array.isArray(data.users) ? data.users : [];
+    const teams = Array.isArray(data.teams) ? data.teams : [];
+    const admins = people.filter(person => person.role === 'admin').sort((a, b) => a.username.localeCompare(b.username));
+    if (!admins.length) list.append(empty('Администраторы пока не добавлены.'));
+    for (const admin of admins) {
+      const username = String(admin.username || '');
+      const managedTeams = teams.filter(team => String(team.adminUsername || team.name || '').toLowerCase() === username.toLowerCase());
+      const teamNames = new Set(managedTeams.map(team => String(team.name || '')).filter(Boolean));
+      if (!teamNames.size && admin.team) teamNames.add(String(admin.team));
+      const members = people.filter(person => person.role !== 'admin' && teamNames.has(String(person.team || '')));
+      const branch = node('details', undefined, 'ad-tree-admin'); branch.open = !!data.owner;
+      const summary = node('summary', undefined, 'ad-tree-summary'); summary.append(avatar(username), node('strong', username));
+      summary.append(node('span', managedTeams.length + ' команд' + (managedTeams.length === 1 ? 'а' : ''), 'ad-tree-count'));
+      branch.append(summary);
+      const nested = node('div', undefined, 'ad-tree-branches');
+      if (!managedTeams.length) {
+        const team = node('section', undefined, 'ad-tree-team'); team.append(node('div', 'Команда ' + (admin.team || username), 'ad-tree-team-name'));
+        team.append(node('p', 'В команде пока нет сотрудников.', 'ad-tree-empty')); nested.append(team);
+      } else for (const teamInfo of managedTeams) {
+        const teamName = String(teamInfo.name || 'Команда');
+        const team = node('section', undefined, 'ad-tree-team');
+        const title = node('div', undefined, 'ad-tree-team-title'); title.append(node('strong', teamName), node('span', String(members.filter(person => String(person.team || '') === teamName).length), 'ad-tree-count'));
+        team.append(title);
+        const teamMembers = members.filter(person => String(person.team || '') === teamName);
+        if (!teamMembers.length) team.append(node('p', 'В команде пока нет сотрудников.', 'ad-tree-empty'));
+        else {
+          const memberList = node('ul', undefined, 'ad-tree-members');
+          for (const person of teamMembers) { const item = node('li'); item.append(avatar(person.username), node('span', person.username)); memberList.append(item); }
+          team.append(memberList);
+        }
+        nested.append(team);
+      }
+      branch.append(nested); list.append(branch);
+    }
+    const staffCount = people.filter(person => person.role !== 'admin').length;
+    $('adminDeskTreeStatus').textContent = admins.length + ' администратор' + (admins.length === 1 ? '' : admins.length < 5 ? 'а' : 'ов') + ' · ' + staffCount + ' сотрудников';
+  }
+  async function openStructure() {
+    if (!session || session.role !== 'admin' || !structureDrawer) return;
+    structureDrawer.hidden = false; $('adminDeskStructure')?.setAttribute('aria-expanded', 'true'); $('adminDeskTreeStatus').textContent = 'Загружаем команды…';
+    $('adminDeskTreeList').replaceChildren(); structureDrawer.querySelector('.ad-tree-close')?.focus();
+    try {
+      const captured = session;
+      const response = await fetch(String(captured.server || '').replace(/\/$/, '') + '/api/team-management/users', {
+        headers: {Authorization: 'Bearer ' + captured.token}, cache: 'no-store', signal: AbortSignal.timeout(12000)
+      });
+      const data = await response.json();
+      if (captured !== session) return;
+      if (!response.ok || !data.success) throw new Error(data.message || 'Не удалось загрузить структуру команды.');
+      renderStructure(data);
+    } catch (error) {
+      $('adminDeskTreeStatus').textContent = error.message || 'Не удалось загрузить структуру команды.';
+    }
+  }
+  async function loadTeamManagers() {
+    const select = $('adminDeskTeamManager');
+    if (!select || !owner || !session) return;
+    const captured = session;
+    try {
+      const response = await fetch(String(captured.server || '').replace(/\/$/, '') + '/api/team-management/users', {
+        headers: {Authorization: 'Bearer ' + captured.token}, cache: 'no-store', signal: AbortSignal.timeout(12000)
+      });
+      const data = await response.json();
+      if (captured !== session) return;
+      if (!response.ok || !data.success) throw new Error(data.message || 'Не удалось загрузить администраторов.');
+      select.replaceChildren();
+      const activeAdmins = (data.users || []).filter(user => user.role === 'admin');
+      if (!activeAdmins.length) select.append(new Option('Сначала назначь администратора', ''));
+      for (const admin of activeAdmins) {
+        const owned = (data.teams || []).filter(team => String(team.adminUsername || team.name).toLowerCase() === String(admin.username).toLowerCase());
+        select.append(new Option(admin.username + (owned.length ? ' · команд: ' + owned.length : ''), admin.username));
+      }
+      $('adminDeskTeamManagerStatus').textContent = 'Выбери администратора, который будет видеть заявки этой команды.';
+    } catch (error) {
+      $('adminDeskTeamManagerStatus').textContent = error.message || 'Не удалось загрузить администраторов.';
+    }
+  }
+  async function createTeam(event) {
+    event.preventDefault();
+    const form = $('adminDeskTeamForm'), submit = form?.querySelector('[type="submit"]');
+    const status = $('adminDeskTeamManagerStatus');
+    if (!owner || !session || !form || !submit) return;
+    const name = $('adminDeskTeamName').value.trim(), adminUsername = $('adminDeskTeamManager').value;
+    if (!name || !adminUsername) { status.textContent = 'Укажи название и администратора команды.'; return; }
+    submit.disabled = true; status.textContent = 'Создаём команду…';
+    try {
+      const response = await fetch(String(session.server || '').replace(/\/$/, '') + '/api/team-management/teams', {
+        method: 'POST', headers: {Authorization: 'Bearer ' + session.token, 'Content-Type': 'application/json'},
+        body: JSON.stringify({name, adminUsername}), signal: AbortSignal.timeout(12000)
+      });
+      const data = await response.json();
+      if (!response.ok || !data.success) throw new Error(data.message || 'Не удалось создать команду.');
+      $('adminDeskTeamName').value = '';
+      status.textContent = 'Команда «' + data.team.name + '» создана и назначена администратору ' + data.team.adminUsername + '.';
+      loadTeamManagers(); window.loadAdminUsers?.();
+      if (!structureDrawer?.hidden) openStructure();
+    } catch (error) { status.textContent = error.message || 'Не удалось создать команду.'; }
+    finally { submit.disabled = false; }
+  }
+  function makeTeamForm() {
+    const panel = node('section', undefined, 'ad-panel ad-team-create');
+    panel.append(panelHead('Создать команду вручную', 'Укажи название и администратора, которому будут приходить заявки команды.'));
+    const form = node('form', undefined, 'ad-team-create-form'); form.id = 'adminDeskTeamForm';
+    const nameLabel = node('label', 'Название команды'); nameLabel.htmlFor = 'adminDeskTeamName';
+    const name = node('input'); name.id = 'adminDeskTeamName'; name.name = 'teamName'; name.maxLength = 60; name.placeholder = 'Например, Команда Север'; name.required = true;
+    const managerLabel = node('label', 'Администратор'); managerLabel.htmlFor = 'adminDeskTeamManager';
+    const manager = node('select'); manager.id = 'adminDeskTeamManager'; manager.name = 'adminUsername'; manager.required = true;
+    const submit = node('button', 'Создать команду', 'ad-button ad-primary'); submit.type = 'submit';
+    const status = node('p', 'Загружаем администраторов…', 'ad-team-create-status'); status.id = 'adminDeskTeamManagerStatus'; status.setAttribute('role', 'status');
+    form.append(nameLabel, name, managerLabel, manager, submit); form.addEventListener('submit', createTeam);
+    panel.append(form, status); return ownerOnly(panel);
+  }
   function makeOverview() {
     const pane = panes.get('overview');
     const stats = node('div', undefined, 'ad-stats');
@@ -118,7 +253,7 @@
     const grid = node('div', undefined, 'ad-overview-grid');
     const queue = node('div', undefined, 'ad-requests'); queue.id = 'adminDeskRequests';
     const requestsPanel = card('Требуют решения', 'Запросы номеров и сайтов', queue,
-      button('Номера и сайты', () => window.HubLeads?.open(), {icon: 'arrow', className: 'ad-link'}));
+      button('Открыть канбан', () => window.HubLeads?.open(), {icon: 'arrow', className: 'ad-link'}));
     const queueFooter = node('div', undefined, 'ad-panel-foot');
     const freshness = node('span', 'Ожидаем данные', 'ad-badge'); freshness.id = 'adminDeskFreshness';
     const queueNote = node('span', 'Список обновляется автоматически'); queueNote.id = 'adminDeskRequestNote';
@@ -173,7 +308,7 @@
       node('p', 'Обращения, сотрудники и решения — в одном месте.'));
     const actions = node('div', undefined, 'ad-heading-actions');
     const ownerLabel = ownerOnly(node('span', 'Только для владельца', 'ad-owner-label'));
-    actions.append(ownerLabel, ownerOnly(button('Обновить', () => refresh(), {id: 'adminDeskRefresh', icon: 'refresh'})),
+    actions.append(button('Канбан', () => window.HubLeads?.open(), {icon: 'network'}), button('Структура', openStructure, {id: 'adminDeskStructure', icon: 'people'}), ownerLabel, ownerOnly(button('Обновить', () => refresh(), {id: 'adminDeskRefresh', icon: 'refresh'})),
       ownerOnly(button('Управление доступами', access, {id: 'adminDeskManageAccess', action: 'access', icon: 'shield', className: 'ad-primary'})));
     heading.append(copy, actions);
     const rail = node('aside', undefined, 'ad-rail');
@@ -201,6 +336,7 @@
     });
     const status = node('p', '', 'ad-status'); status.id = 'adminDeskStatus'; status.setAttribute('role', 'status'); status.setAttribute('aria-live', 'polite');
     root.append(rail, heading, status, ...panes.values());
+    makeStructureDrawer();
     makeOverview();
     makeLaunchPane('access', 'Аккаунты и рабочие браузеры', 'Управляй аккаунтами сотрудников и запросами для рабочих сайтов.', 'shield', 'Открыть аккаунты', access);
     makeLaunchPane('radio', 'Командное радио', 'Общая очередь, медиатека и управление эфиром. Откроется действующий пульт радио с текущими треками.', 'radio', 'Открыть радио', () => launch('radio'));
@@ -209,6 +345,7 @@
     const accessGrid = sectionGroup('access', 'Аккаунты и рабочие браузеры', 'Действия с аккаунтами и запросы сотрудникам.');
     const toolsGrid = sectionGroup('tools', 'Инструменты управления', 'Уведомления, справочник, задачи и игровые начисления.');
     const reportsGrid = sectionGroup('reports', 'Отчёты и события', 'Показатели сотрудников, история и результаты запросов.');
+    employeeGrid.prepend(makeTeamForm());
     for (const child of originalChildren) {
       if (child.tagName === 'H3') { child.hidden = true; old.append(child); continue; }
       if (child.id === 'adminOpenOfficeDevices') {
@@ -243,6 +380,7 @@
     for (const [key, tab] of tabButtons) {
       tab.classList.toggle('active', key === id); tab.setAttribute('aria-selected', key === id ? 'true' : 'false'); tab.tabIndex = key === id ? 0 : -1;
     }
+    if (owner && id === 'employees') loadTeamManagers();
     if (owner && id === 'overview' && (!lastUpdated || Date.now() - lastUpdated > 15000)) refresh();
     return true;
   }

@@ -13,6 +13,9 @@
   <link rel="stylesheet" href="hub-features.css">
   <link rel="stylesheet" href="terra.css"><link rel="stylesheet" href="cs16-menu.css"><link rel="stylesheet" href="login.css"><link rel="stylesheet" href="personal-desk.css"><link rel="stylesheet" href="hunts.css"><link rel="stylesheet" href="work-navigation.css">
   <link rel="stylesheet" href="leads-hub.css">
+  <link rel="stylesheet" href="team-calls.css">
+  <link rel="stylesheet" href="donor.css">
+  <link rel="stylesheet" href="weekend-report.css">
 </head>
 <body class="graphite">
 
@@ -61,7 +64,10 @@
     <button class="tab-btn" data-tab="dating">💞 Сайты знакомств</button>
     <button class="tab-btn" data-tab="tasks">✅ Задачи</button>
     <button class="tab-btn" data-tab="feed">🖼️ Лента</button>
-    <button class="tab-btn" data-tab="leadsqueue" id="leadQueueTabBtn" hidden>📥 Заявки</button>
+    <button class="tab-btn" data-tab="leadsqueue" id="leadQueueTabBtn">▦ Заявки</button>
+    <button class="tab-btn" data-tab="weekendreport" id="weekendReportTabBtn">▤ Отчёт выходные</button>
+    <button class="tab-btn team-call-tab" data-tab="teamcalls" id="teamCallTabBtn">● Созвон <span id="teamCallLiveCount" aria-label="Активные комнаты"></span></button>
+    <button class="tab-btn" data-tab="donor" id="donorTabBtn">♙ Донор</button>
     <button class="tab-btn" data-tab="chat">💬 Чат</button>
     <button class="tab-btn" data-tab="pm" id="pmTabBtn">✉️ ЛС <span id="pmUnreadBadge" style="display:none; background:#dc3545; border-radius:8px; padding:0 5px; font-size:9px;">0</span></button>
     <button class="tab-btn" data-tab="swipe">🎲 Дайсерчвинчик</button>
@@ -210,8 +216,35 @@
   </div>
 
   <div id="tab-leadsqueue" class="content" style="display:none;">
-    <section class="card lead-queue-overview"><div><div class="hub-eyebrow">LEADS HUB · ЗАЯВКИ</div><h3>Очередь заявок</h3><p>Только Fifflaren видит все заявки и принимает решение.</p></div><div class="lead-queue-total"><b id="leadQueuePendingCount">0</b><span>ожидают</span></div></section>
-    <section class="card"><div class="lead-feed-heading"><h3>Все заявки</h3><button id="leadQueueRefresh" class="template-btn" type="button">Обновить</button></div><p id="leadQueueStatus" role="status"></p><div id="leadRequestsQueue"></div><button id="leadQueueMore" class="template-btn" type="button" hidden>Показать ещё</button></section>
+    <section class="card lead-queue-overview"><div><div class="hub-eyebrow">LEADS HUB · РАБОЧАЯ ДОСКА</div><h3 id="leadQueueHeading">Заявки</h3><p id="leadQueueDescription">Следи за заявками по этапам и обновляй решения.</p></div><div class="lead-queue-total"><b id="leadQueuePendingCount">0</b><span>ожидают</span></div></section>
+    <section class="card"><div class="lead-feed-heading"><h3>Канбан</h3><button id="leadQueueRefresh" class="template-btn" type="button">Обновить</button></div><p id="leadQueueStatus" role="status"></p><div id="leadRequestsQueue" class="lead-kanban"></div><button id="leadQueueMore" class="template-btn" type="button" hidden>Показать ещё</button></section>
+  </div>
+  <div id="tab-teamcalls" class="content" style="display:none;">
+    <main class="team-calls-page">
+      <header class="team-calls-heading"><div><div class="hub-eyebrow">LEADS HUB · КОМАНДЫ</div><h1>Созвон</h1><p>Командные комнаты с голосом и демонстрацией экрана.</p></div><span id="teamCallConnection" class="team-call-connection" role="status">Подключаемся…</span></header>
+      <section class="team-call-layout">
+        <aside class="team-call-sidebar card">
+          <div class="team-call-room-title"><div><span class="team-call-eyebrow">КОМНАТА КОМАНДЫ</span><h2 id="teamCallRoomName">Выбери команду</h2></div><span class="team-call-live-dot" id="teamCallRoomDot" hidden></span></div>
+          <label id="teamCallTeamField" class="team-call-select-label" hidden>Команда<select id="teamCallTeamSelect" aria-label="Выбрать команду"></select></label>
+          <p id="teamCallTeamHint" class="team-call-hint">Твоя команда</p>
+          <div class="team-call-actions"><button id="teamCallJoin" class="team-call-primary" type="button">Подключиться</button><button id="teamCallLeave" type="button" hidden>Выйти</button></div>
+          <div class="team-call-controls" id="teamCallControls" hidden><button id="teamCallMic" type="button" aria-pressed="false">Включить микрофон</button><button id="teamCallShare" type="button" aria-pressed="false">Поделиться экраном</button></div>
+          <p id="teamCallStatus" class="team-call-status" role="status" aria-live="polite">Выбери комнату и подключись.</p>
+          <section class="team-call-members"><div class="team-call-members-title"><h3>Участники</h3><span id="teamCallMemberCount">0</span></div><div id="teamCallParticipants" class="team-call-participants"><p class="team-call-empty">В комнате пока никого нет.</p></div></section>
+        </aside>
+        <section class="team-call-stage card"><div class="team-call-stage-head"><div><span class="team-call-eyebrow">ТРАНСЛЯЦИИ</span><h2>Экраны команды</h2></div><span id="teamCallStageHint">После подключения здесь появятся участники</span></div><div id="teamCallStreams" class="team-call-streams"><div class="team-call-welcome"><span aria-hidden="true">▣</span><strong>Рабочее пространство команды</strong><small>Экран появится только после того, как участник сам нажмёт «Поделиться экраном».</small></div></div></section>
+      </section>
+      <p class="team-call-privacy">Микрофон и экран включаются только по нажатию. Перед демонстрацией система попросит выбрать окно, вкладку или весь экран. Запись созвона не ведётся.</p>
+    </main>
+  </div>
+  <div id="tab-donor" class="content" style="display:none;">
+    <main class="donor-page">
+      <header class="donor-heading"><div><div class="hub-eyebrow">LEADS HUB · ЛИЧНЫЙ ПРОФИЛЬ</div><h1>Донор</h1><p>Сохрани ссылку на Instagram и свою легенду.</p></div><span id="donorSavedAt" role="status"></span></header>
+      <div class="donor-layout">
+        <section class="card donor-editor"><h2>Мой профиль</h2><form id="donorForm"><label for="donorInstagram">Ссылка на Instagram</label><input id="donorInstagram" type="url" inputmode="url" autocomplete="url" maxlength="500" placeholder="https://instagram.com/username"><label for="donorLegend">Легенда</label><textarea id="donorLegend" rows="8" maxlength="2000" placeholder="Напиши легенду…"></textarea><div class="donor-form-bottom"><small id="donorCharCount">0 / 2000</small><button class="donor-save" type="submit">Сохранить</button></div><p id="donorStatus" role="status" aria-live="polite"></p></form></section>
+        <section class="card donor-admin-panel" id="donorAdminPanel" hidden><div class="donor-admin-heading"><div><h2>Доноры команды</h2><p>Профили сотрудников, сохранённые ими.</p></div><input id="donorSearch" type="search" placeholder="Найти сотрудника…" aria-label="Найти донора"></div><p id="donorAdminStatus" role="status"></p><div id="donorAdminList" class="donor-admin-list"></div></section>
+      </div>
+    </main>
   </div>
   <div id="tab-dating" class="content" style="display:none;">
     <section class="card dating-sites-hero"><div class="hub-eyebrow">СПРАВОЧНИК</div><h3>Сайты знакомств</h3><p>Список площадок команды</p><input id="datingSiteSearch" type="search" placeholder="Найти сайт..." aria-label="Поиск сайта знакомств"><span id="datingSiteCount" role="status"></span></section>
@@ -269,13 +302,43 @@
 
   <!-- 9. ВКЛАДКА: Админ-панель -->
   <div id="tab-radio" class="content" style="display:none">
-    <section class="card"><small>СТУДИЯ FIFFLAREN · ПРЯМОЙ ЭФИР</small><h2>Радио команды</h2><p>Кнопка ▶ в шапке подключает сотрудников к одной и той же секунде эфира. Громкость у каждого своя.</p>
-    <label>Добавить треки с компьютера <input id="radioFiles" type="file" multiple accept="audio/*,.mp3,.ogg,.opus,.wav,.flac,.m4a,.mp4,.aac,.weba,.webm,.aiff,.aif"></label>
-    <small>Можно выбрать несколько файлов сразу. Новые треки сохраняются на ПК Fifflaren и добавляются в конец очереди. Во время загрузки и прослушивания приложение на этом ПК должно работать.</small><p id="radioUploadStatus" role="status"></p>
-    <div class="radio-controls"><button id="radioPrev">Предыдущий</button><button id="radioBroadcast">Начать эфир</button><button id="radioNext">Следующий</button></div>
-    <label class="radio-controls">Позиция эфира <input id="radioSeek" type="range" min="0" step="1" value="0"><span id="radioTime"></span></label>
-    <small id="radioNotice" role="status"></small><h3>Очередь эфира</h3><ol id="radioQueue"></ol>
-    <h3>Медиатека</h3><p>Треки остаются здесь и после снятия с эфира.</p><ul id="radioLibrary"></ul><button id="radioMore" hidden>Показать ещё</button></section>
+    <main class="radio-admin-page" id="radioAdminPage">
+      <header class="radio-admin-heading"><div><small>СТУДИЯ FIFFLAREN · ПРЯМОЙ ЭФИР</small><h1>Радио команды</h1><p>Один эфир для команды. Громкость каждый настраивает у себя.</p></div><span id="radioAirBadge" class="radio-air-badge" role="status">ЭФИР ОЖИДАЕТ ТРЕК</span></header>
+      <section class="radio-now-card">
+        <div class="radio-now-art" aria-hidden="true"><span>♫</span></div>
+        <div class="radio-now-main"><small>СЕЙЧАС В ЭФИРЕ</small><h2 id="radioNowTitle">Эфир ожидает трек</h2><p id="radioNowMeta">Добавь песни — они появятся в общей очереди.</p>
+          <div class="radio-now-controls"><button id="radioPrev" type="button" aria-label="Предыдущий трек">⏮</button><button id="radioBroadcast" type="button">Начать эфир</button><button id="radioNext" type="button" aria-label="Следующий трек">⏭</button></div>
+          <label class="radio-timeline"><span id="radioTime">—</span><input id="radioSeek" type="range" min="0" step="1" value="0" aria-label="Позиция эфира"><span>LIVE</span></label>
+        </div>
+      </section>
+      <div class="radio-admin-grid">
+        <section class="radio-admin-panel radio-queue-panel"><header><div><small>УПРАВЛЕНИЕ ЭФИРОМ</small><h2>Очередь</h2></div><label class="radio-add-button">＋ Добавить песни<input id="radioFiles" type="file" multiple accept="audio/*,.mp3,.ogg,.opus,.wav,.flac,.m4a,.mp4,.aac,.weba,.webm,.aiff,.aif"></label></header>
+          <p class="radio-upload-note">Файлы сохраняются в библиотеку Fifflaren и добавляются в конец очереди.</p><p id="radioUploadStatus" role="status"></p><ol id="radioQueue"></ol>
+        </section>
+        <section class="radio-admin-panel radio-library-panel"><header><div><small>СОХРАНЁННЫЕ ТРЕКИ</small><h2>Медиатека</h2></div><span>Файлы остаются в библиотеке после эфира</span></header><ul id="radioLibrary"></ul><button id="radioMore" type="button" hidden>Показать ещё</button></section>
+      </div>
+      <p id="radioNotice" class="radio-admin-notice" role="status" aria-live="polite"></p>
+    </main>
+    <main class="radio-employee-page" id="radioEmployeePage" hidden>
+      <header class="radio-employee-heading"><div><small>ОБЩИЙ ЭФИР КОМАНДЫ</small><h1>Радио команды</h1><p>Слушай эфир и добавляй песни в общую очередь.</p></div><span id="radioEmployeeListeners" class="radio-listeners-pill">♫ · — слушают</span></header>
+      <section class="radio-employee-now">
+        <div class="radio-employee-art" aria-hidden="true"><span>♫</span></div>
+        <div class="radio-employee-track"><small>СЕЙЧАС ИГРАЕТ</small><h2 id="radioEmployeeTitle">Подключаемся к эфиру…</h2><p id="radioEmployeeMeta">Проверяем состояние радио</p>
+          <button id="radioEmployeeToggle" class="radio-employee-listen" type="button">Слушать эфир</button>
+          <div class="radio-employee-progress" aria-hidden="true"><span id="radioEmployeeProgressFill"></span></div>
+        </div>
+      </section>
+      <section class="radio-employee-upcoming"><header><div><small>ОБЩАЯ ОЧЕРЕДЬ</small><h2>Дальше в эфире</h2></div></header><ol id="radioEmployeeUpcoming"><li class="radio-employee-empty">Треки появятся здесь.</li></ol></section>
+      <div class="radio-employee-actions"><button id="radioEmployeeAddSong" type="button">＋ Добавить песню</button><button id="radioEmployeePhoneUpload" type="button">▯ С телефона</button></div>
+      <p id="radioEmployeeNotice" role="status" aria-live="polite"></p>
+    </main>
+  </div>
+  <div id="tab-weekendreport" class="content" style="display:none">
+    <main class="weekend-report-page">
+      <header class="weekend-report-heading"><div><small>ОБЩЕЕ ПРОСТРАНСТВО КОМАНДЫ</small><h1>Отчёт выходных</h1><p>Профили Dolphin, чаты и короткая информация по каждому чату.</p></div><div class="weekend-report-heading-actions"><label id="weekendReportTeamField" hidden>Команда<select id="weekendReportTeam"></select></label><button id="weekendReportRefresh" type="button">Обновить</button></div></header>
+      <section class="weekend-report-editor"><div><h2 id="weekendReportFormTitle">Добавить строку</h2><p>Запись увидят участники выбранной команды.</p></div><form id="weekendReportForm"><label>Профиль Dolphin<input id="weekendReportProfile" maxlength="160" placeholder="Имя или ссылка профиля" required></label><label>Имя чата<input id="weekendReportChat" maxlength="160" placeholder="Название чата" required></label><label>Краткая информация<textarea id="weekendReportSummary" maxlength="1200" rows="3" placeholder="Коротко о чате" required></textarea></label><div class="weekend-report-form-actions"><button id="weekendReportCancel" type="button" hidden>Отмена</button><button id="weekendReportSave" type="submit">Добавить</button></div><p id="weekendReportFormStatus" role="status" aria-live="polite"></p></form></section>
+      <section class="weekend-report-table-card"><header><div><h2>Записи команды</h2><p id="weekendReportTeamName">Загружаем…</p></div><span id="weekendReportCount"></span></header><div class="weekend-report-table-wrap"><table><thead><tr><th>Профиль Dolphin</th><th>Имя чата</th><th>Краткая информация</th></tr></thead><tbody id="weekendReportRows"><tr><td colspan="3">Загружаем записи…</td></tr></tbody></table></div><p id="weekendReportListStatus" role="status" aria-live="polite"></p></section>
+    </main>
   </div>
   <div id="tab-admin" class="content" style="display: none;">
     <div class="card admin-card">
@@ -975,7 +1038,7 @@
   <script src="cs16-conquest-ui.js"></script>
   <script src="cs16-loading.js"></script><script src="cs16-menu.js"></script><script src="cs16-real-vehicles.js"></script><script src="cs16.js"></script>
   </template>
-  <script src="cookie-dialog.js"></script><script src="team-access.js"></script><script src="media-volume.js"></script><script src="cinema-voice.js"></script><script src="cinema-snacks.js"></script><script src="cinema.js"></script><script src="release-history.js"></script><script src="patches.js"></script><script src="radio-qr.js"></script><script src="youtube-shared.js"></script><script src="radio-youtube.js"></script><script src="radio.js"></script><script src="hunts.js"></script><script src="lead-hub.js"></script><script src="dating-sites.js"></script>
+  <script src="cookie-dialog.js"></script><script src="team-access.js"></script><script src="media-volume.js"></script><script src="cinema-voice.js"></script><script src="cinema-snacks.js"></script><script src="cinema.js"></script><script src="release-history.js"></script><script src="patches.js"></script><script src="radio-qr.js"></script><script src="youtube-shared.js"></script><script src="radio-youtube.js"></script><script src="radio.js"></script><script src="hunts.js"></script><script src="lead-hub.js"></script><script src="dating-sites.js"></script><script src="team-calls.js"></script><script src="donor.js"></script><script src="weekend-report.js"></script>
   <template id="game-scripts-voxel"><script src="voxel-bedrock-data.js"></script><script src="voxel-bedrock.js"></script><script src="voxel-core.js"></script>
   <script src="voxel-life.js"></script><script src="voxel-florist.js"></script><script src="voxel-anime.js"></script>
 <script src="voxel-game.js"></script></template>
